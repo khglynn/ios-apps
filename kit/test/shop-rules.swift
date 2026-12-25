@@ -219,6 +219,14 @@ func at(_ date: Date) -> Double { date.timeIntervalSince1970 * 1000 }
         let q = Phone("refund-older"); await q.ask("look"); await q.ask("buy", "small"); q.apple.time += 30 * day; await q.apple.elsewhere("small"); await q.settle(); q.said = []
         await q.apple.refund(0); await q.settle(); await q.ask("look")
         check("an earlier month refunded leaves this one on", q.on != nil && !q.news.contains("gone small"), "\(q.news)")
+        let m = Phone("refund-meanwhile"); await m.ask("look"); await m.ask("buy", "small"); m.apple.time += 30 * day; await m.apple.elsewhere("small"); await m.settle()
+        m.apple.slow = true
+        let refunding = Task { await m.apple.refund(0) }; await m.apple.sheetIsUp()
+        let second = await m.ask("buy", "big"); m.apple.letGo(); await refunding.value
+        check("not even while Apple is answering, so nobody is sold a second one", second == "refused owned" && m.on != nil && m.paid == 1, second)
+        let f = Phone("refund-forgetful"); await f.ask("look"); await f.ask("buy", "small"); f.apple.time += 30 * day; await f.apple.elsewhere("small"); await f.settle()
+        f.apple.forgetful = true; await f.apple.refund(0); await f.settle(); await f.ask("look")
+        check("nor when Apple's list comes back empty just then", f.on != nil)
         let t = Phone("refund-away"); await t.ask("look"); await t.ask("buy", "small")
         t.apple.made[0].back = true; t.apple.forgetful = true; t.launch(); await t.ask("look")
         check("refunded while the app was closed: off at the next look", t.on == nil)

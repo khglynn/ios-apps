@@ -170,7 +170,7 @@ import Foundation
         guard sells(sale.item) else { return }
         let had = monthly, new = await honour(sale)
         if sale.takenBack {
-            await count()                                  // an earlier month's refund leaves this one on
+            await count()                                  // Apple's list has the last word
             if had != nil, monthly == nil { news("gone", sale.item) }
         } else if new {
             Task { await changed() }
@@ -182,7 +182,10 @@ import Foundation
     /// phone already knows about, changes nothing. Whether it renews isn't in a sale: `changed` asks.
     private func honour(_ sale: Sale) async -> Bool {
         let had = monthly
-        if sale.takenBack { kept = nil }
+        if sale.takenBack {
+            // The month that's on, or a later one. An earlier month's refund, or one they moved up from, leaves this one alone.
+            if let kept, let until = sale.until, until >= kept.until { self.kept = nil }
+        }
         else if let until = sale.until, until > monthly?.until ?? now() { kept = Monthly(item: sale.item, since: sale.since, until: until) }
         let new = monthly != had
         guard save() else { return new }

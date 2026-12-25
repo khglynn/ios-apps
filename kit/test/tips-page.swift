@@ -186,6 +186,11 @@ final class Pages: NSObject, WKURLSchemeHandler {
         check("a tip that comes through later: the open sheet and the page both show it", came, await s.text(".tip-sheet"))
         await s.apple.refund(0); let gone = await s.until("document.querySelector('.tip-said').innerText === 'Your tip was refunded, and it’s stopped.' && !document.querySelector('tip-jar .tip-line')")
         check("a refund, the same", gone, await s.text(".tip-sheet"))
+        await s.tap(".tip-close"); await s.apple.elsewhere("small"); _ = await s.until("document.querySelector('tip-jar .tip-line')")
+        await s.apple.refund(1); _ = await s.until("!document.querySelector('tip-jar .tip-line')"); _ = await s.openSheet()
+        check("one that came with no sheet up is said on the next sheet", await s.text(".tip-said") == "Your tip was refunded, and it’s stopped.", await s.text(".tip-sheet"))
+        await s.tap(".tip-close"); _ = await s.until("!document.querySelector('.tip-sheet')"); _ = await s.openSheet()
+        check("and only once", await s.text(".tip-said") == "")
         await s.tap(".tip-close"); await s.apple.elsewhere("small"); s.web.reload()
         repeat { try? await Task.sleep(for: .milliseconds(30)) } while s.web.isLoading
         check("the page opens again: the thank-you line is there from the start", await s.until("document.querySelector('tip-jar .tip-line')"))

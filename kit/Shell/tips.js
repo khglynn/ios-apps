@@ -15,7 +15,7 @@
   /* The last thing the app said. All of it comes every time, so the last word is always the truth. */
   let shop = null, reached, number = Math.floor(Math.random() * 1e9);
   const asked = new Map(), jars = new Set();
-  let sheet = null;
+  let sheet = null, refunded = null;           // heard with no sheet up to say it on
 
   const ask = (what, id) => new Promise((done) => {
     asked.set(++number, done);
@@ -26,7 +26,8 @@
     shop = said;
     if (said.answer === 'prices' || said.answer === 'no-prices') reached = said.answer === 'prices';
     jars.forEach(draw);
-    sheet?.draw(said.did === 'news' && said.answer !== 'changed' ? words(said) : undefined);
+    const news = said.did === 'news' && said.answer !== 'changed' ? said : null;
+    if (sheet) sheet.draw(news ? words(news) : undefined); else if (news?.answer === 'gone') refunded = news;
     /* A look is answered twice: at once with what the phone remembers, then with Apple's prices. */
     if (said.answer !== 'here') { asked.get(said.ask)?.(said); asked.delete(said.ask); }
   });
@@ -144,7 +145,8 @@
     }
     box.addEventListener('close', () => { box.remove(); sheet = null; });
     sheet = { draw: redraw };
-    redraw('');
+    redraw(refunded && !shop.monthly ? words(refunded) : '');      // once, and not to someone who has left another since
+    refunded = null;
     document.body.append(box);
     box.showModal();
   }

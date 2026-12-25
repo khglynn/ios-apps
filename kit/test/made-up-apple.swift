@@ -55,7 +55,10 @@ import Foundation
         guard !forgetful, let one = made.last(where: { !$0.back && ($0.until ?? .distantPast) > time }) else { return nil }
         return Monthly(item: one.item, since: one.since, until: one.until!, renews: renews, next: nextAmount)
     }
-    func latest(_ id: String) async -> Sale? { behind ? nil : made.indices.last { made[$0].item == id && (!forgetful || made[$0].back) }.map(sale) }
+    func latest(_ id: String) async -> Sale? {
+        guard !behind, let at = made.indices.last(where: { made[$0].item == id }), !forgetful || made[at].back else { return nil }
+        return sale(at)
+    }
     func unfinished() async -> [Sale] { made.indices.filter { !made[$0].finished }.map(sale) }
     func sync() async throws {
         sheets.append("password")
