@@ -14,8 +14,19 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # Gut Diary's pages and creatures aren't public, so they come from their own repo, with a key that can only read that one.
+      - if: inputs.app == 'gut'
+        uses: actions/checkout@v7
+        with:
+          repository: khglynn/gut
+          ref: diary
+          path: pages
+          sparse-checkout: diary/site
+          ssh-key: ${{ secrets.GUT_PAGES_KEY }}
+          persist-credentials: false
       - run: kit/bin/testflight ${{ inputs.app }}
         env:
+          CARRY_FROM: ${{ inputs.app == 'gut' && format('{0}/pages/diary/site', github.workspace) || '' }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
