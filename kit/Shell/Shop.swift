@@ -183,6 +183,7 @@ import Foundation
     private func honour(_ sale: Sale) async -> Bool {
         let had = monthly
         if sale.takenBack {
+            changes += 1                                   // whatever Apple said before this is out of date
             // The month that's on, or a later one. An earlier month's refund, or one they moved up from, leaves this one alone.
             if let kept, let until = sale.until, until >= kept.until { self.kept = nil }
         }

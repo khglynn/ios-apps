@@ -241,6 +241,9 @@ func at(_ date: Date) -> Double { date.timeIntervalSince1970 * 1000 }
         let looking = Task { await r.ask("look") }; await r.apple.sheetIsUp()
         await r.apple.refund(0); r.apple.letGo(); _ = await looking.value
         check("an answer from before the refund doesn't bring it back", r.on == nil)
+        let a = MadeUpApple(["small": ("$1.11", true)]); _ = a.make("small"); a.made[0].finished = true; a.slow = true
+        let n = Phone("refund-new-phone", apple: a); await a.sheetIsUp(); await a.refund(0); a.letGo(); await n.settle(); await n.ask("look")
+        check("nor on a phone that had never heard of it", n.said.first?["monthly"] == nil)
     }
 
     @MainActor static func remembering() async {
