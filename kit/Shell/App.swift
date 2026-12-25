@@ -9,6 +9,9 @@ enum App {
     /// Another site's sign-in page that the site sends people to, and the path on the site it sends them back to.
     static let signIn = info["KHGSignIn"] as? String
     static let signInReturn = info["KHGSignInReturn"] as? String
+    /// The domain of the sign-in that stands in front of the whole site (Cloudflare Access's). It opens in here like a page of the
+    /// site's, because the cookie it leaves behind is what lets the site open, and another browser's cookie does nothing for this one.
+    static let door = info["KHGDoor"] as? String
     /// The headline's typeface, one of UIAppFonts. The phone's own without one.
     static let face = info["KHGFace"] as? String
     /// What the screen for no signal says, under its headline.
@@ -44,6 +47,7 @@ enum App {
 
     /// A page of the site's own.
     static func isHome(_ url: URL) -> Bool { url.scheme == "https" && url.host() == site.host() }
+    static func isDoor(_ url: URL) -> Bool { door.map { url.scheme == "https" && ".\(url.host() ?? "")".hasSuffix(".\($0)") } ?? false }
     static func isSignInReturn(_ url: URL) -> Bool { isHome(url) && signInReturn != nil && url.path() == signInReturn }
 
     private static let info = Bundle.main.infoDictionary ?? [:]

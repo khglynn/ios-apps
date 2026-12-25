@@ -1,0 +1,28 @@
+# Gut: https://gut.kevinhg.com, live. It's private and it's Kevin's: TestFlight on his own phone, with no App Store page and no tip.
+name: Gut
+include: [../../kit/app.yml]
+targets:
+  Gut:
+    templates: [App]
+    sources: [App]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.gut }
+    scheme: { testTargets: [Checks] }
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Gut
+        UIUserInterfaceStyle: Automatic
+        KHGSite: https://gut.kevinhg.com/
+        KHGDoor: cloudflareaccess.com
+        KHGNoSignal: Gut needs a signal to open.
+        WKAppBoundDomains: [gut.kevinhg.com, cloudflareaccess.com]
+        # The page's own listening needs both of these. With either one missing, iOS refuses it without asking.
+        NSMicrophoneUsageDescription: So you can say it instead of typing it.
+        NSSpeechRecognitionUsageDescription: Turns what you say into words.
+        NSCameraUsageDescription: So you can take a photo and add it.
+        NSPhotoLibraryAddUsageDescription: Saves a picture you press and hold to your photos.
+  Checks:
+    templates: [Checks]
+    sources: [Checks]
+    dependencies: [{ target: Gut }]

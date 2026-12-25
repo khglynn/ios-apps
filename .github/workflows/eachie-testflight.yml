@@ -4,7 +4,7 @@ name: Eachie to TestFlight
 on:
   push:
     branches: [main]
-    paths: ["kit/**", "apps/eachie/**", "!apps/eachie/store/**"]
+    paths: ["kit/**", "apps/eachie/**", "!kit/**/*.md", "!kit/test/**", "!kit/ShopChecks/**", "!kit/bin/simulator", "!kit/bin/pictures.py", "!apps/eachie/Checks/**", "!apps/eachie/store/**"]
   workflow_dispatch:
 permissions:
   contents: read

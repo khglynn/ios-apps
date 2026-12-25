@@ -24,7 +24,7 @@ targets:
         com.apple.developer.associated-domains: [applinks:vote.kevinhg.com]
   Checks:
     templates: [Checks]
-    sources: [Checks]
+    sources: [Checks, { path: store/Products.storekit, buildPhase: resources }]     # Xcode's test store, for the monthly tip
     dependencies: [{ target: Voting }]
   ShopChecks:
     templates: [ShopChecks]

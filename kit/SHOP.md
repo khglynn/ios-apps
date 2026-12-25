@@ -2,7 +2,7 @@
 
 Every app can take a tip that renews each month until the person stops it: three amounts, sold by Apple, unlocking nothing. While one is on, the app shows a thank-you line with the month it started. The code is the same in all of them. What differs is one file of words and ids, and the site's own colours.
 
-**How far it's got (December 24, 2026).** The rules and the sheet pass every check on a Mac with a made-up Apple, and another company's model has reviewed all of it once. Apple's half is type-checked against its frameworks and **has never run**, not in the Simulator, not on a phone. Change this line when you've seen it.
+**How far it's got (December 25, 2026).** The rules and the sheet pass every check on a Mac with a made-up Apple. Apple's half passes against Apple's own test store in the Simulator (iOS 26.2; on 26.4 and later that store answers nothing), three times over. **No real phone has opened the sheet yet, and nobody has bought one.** Change this line when that changes.
 
 ## What a site adds
 
@@ -102,13 +102,7 @@ It can still lie on its own screen: show a thank-you nobody earned, or hide the 
 
 ## Why there's a thank-you line
 
-Apple's rule for anything that renews is "you must provide ongoing value to the customer" (3.1.2(a), read December 24, 2026). It names no exception for tips, so a tip that gave nothing back would be asking to be refused. The line is small, honest, true on every phone they own, and it's only there while they pay. Apps doing the same, read on the App Store that day:
-
-- [Cartily](https://apps.apple.com/us/app/id6814720766), updated December 23: a $5 monthly tip. "Tips unlock no features; supporters get a Supporter badge."
-- [Lens](https://apps.apple.com/us/app/id6817076945), updated December 23: four monthly sizes that unlock app icons and nothing else.
-- [posting2](https://apps.apple.com/us/app/id6762965370): monthly support at $2.99, $4.99 and $9.99.
-
-That's good precedent, not a promise. A reviewer can still say no. If one does, the smallest step up is a second small thing that's there only while the tip is on.
+Apple's rule for anything that renews is "you must provide ongoing value to the customer" (3.1.2(a), read December 24, 2026). It names no exception for tips, so a tip that gave nothing back would be asking to be refused. The line is small, honest, true on every phone they own, and it's only there while they pay. Other apps in the store that day did the same.
 
 Tell the reviewer, in the version's notes: *"The tip is in Settings. It's an auto-renewing monthly subscription that unlocks no features. While it's active the app shows a thank-you line with the month it started. Change or stop it is on the same sheet."*
 
@@ -144,6 +138,6 @@ Only the monthly tip is built. Something else for sale is a new `kind` in `produ
 | `kit/test/tips [folder]` | A page, the sheet, the door and the rules together in real WebKit, with pictures if you name a folder. Any Mac |
 | `node --test kit/test/products.test.mjs` | Every app's ids, words and Xcode copy |
 | `kit/test/types [app …]` | All of an app's Swift against Apple's frameworks, with no Xcode |
-| `kit/ShopChecks` | Apple's half, against Apple's own test store. Needs Xcode, and `kit/bin/simulator` runs it. **Never run yet** |
+| `kit/ShopChecks` | Apple's half, against Apple's own test store. Needs Xcode, and `kit/bin/simulator` runs it. Runs on every change |
 
 Then a real phone, from TestFlight, where nothing is charged: start one, see the line, stop it from the sheet, and delete the app and put it back. In TestFlight a month lasts one day and the tip stops by itself after six ([Apple](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight)), so left alone for a week it shows every renewal and the end.

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [lift, eachie]
+        app: [lift, voting, gut, eachie]
     concurrency:
       group: testflight-${{ matrix.app }}
     uses: ./.github/workflows/testflight.yml
