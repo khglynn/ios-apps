@@ -18,7 +18,16 @@ private struct Rest: Decodable, Equatable {
     private let center = UNUserNotificationCenter.current()
     private var now: Rest?
 
-    func start() { center.delegate = self }
+    func start() {
+        center.delegate = self
+        #if DEBUG
+        // A rest this many seconds long, for the Simulator check, until the live site has the file that tells the app of one
+        // (site/public/app.js in khglynn/wkt). Once it does, this can go, and `siteTells` in Checks.swift with it.
+        if let seconds = ProcessInfo.processInfo.environment["LIFT_REST"].flatMap(Double.init) {
+            hear(["rest": ["name": "Chest Press", "line": "Set 2 of 3, 8 reps", "until": (Date.now.timeIntervalSince1970 + seconds) * 1000]])
+        }
+        #endif
+    }
 
     func hear(_ message: [String: Any]) {
         guard let said = message["rest"] else { return }
