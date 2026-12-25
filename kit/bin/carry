@@ -4,6 +4,9 @@
 By itself it takes the very files the live site is serving, by the site's own list (<site>/app/release.json), and checks each
 against its fingerprint. So an app is never ahead of its site, or behind it on the day it's built. --from takes a site built on
 this machine instead, to try a change before it's live. kit/bin/project runs this for an app that needs it.
+
+An app with no live site (KHGLive: false) only ever gets its pages from a folder: --from, or CARRY_FROM, or without either the
+plain ones in apps/<app>/stand-in. That folder needs no list; it's made here from what's in it.
 """
 import concurrent.futures
 import hashlib
@@ -20,8 +23,11 @@ args = sys.argv[1:]
 source = args[args.index("--from") + 1] if "--from" in args else os.environ.get("CARRY_FROM", "")
 app = ROOT / "apps" / args[0]
 facts = (app / "project.yml").read_text()
+alone = re.search(r"^\s*KHGLive:\s*false\b", facts, re.M)
+if alone and not source:
+    source = str(app / "stand-in")
 site = re.search(r"^\s*KHGSite:\s*(https://\S+?)/?\s*(?:#.*)?$", facts, re.M).group(1)
-shell = int(re.search(r"^\s*KHGShell:\s*(\d+)", facts, re.M).group(1))
+shell = int((re.search(r"^\s*KHGShell:\s*(\d+)", facts, re.M) or [0, 1])[1])
 
 
 def get(path):
@@ -46,7 +52,16 @@ def bring(one):
     return len(data)
 
 
-listed = json.loads(get("/app/release.json"))
+def list_of(folder):
+    """The same list a site's own build writes, for a folder that has no site."""
+    files = [{"p": "/" + f.relative_to(folder).as_posix(), "h": hashlib.sha256(f.read_bytes()).hexdigest()}
+             for f in sorted(folder.rglob("*")) if f.is_file() and not f.name.startswith(".")]
+    if not any(f["p"] == "/index.html" for f in files):
+        sys.exit(f"no index.html in {folder}")
+    return {"release": hashlib.sha256(json.dumps(files).encode()).hexdigest()[:12], "shell": shell, "files": files}
+
+
+listed = list_of(pathlib.Path(source)) if alone else json.loads(get("/app/release.json"))
 if listed["shell"] > shell:
     sys.exit(f"the site needs an app with KHGShell {listed['shell']}, and this one is {shell}")
 into = app / "site"

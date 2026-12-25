@@ -47,6 +47,9 @@ import WebKit
     }
     /// The page painted: this copy is good.
     func painted() { store.markReady() }
+    /// The person deleted what they'd saved, so the spare copy goes too. The page has to leave something in its place: a page that
+    /// finds nothing at all is given the spare back.
+    func forget() { Keepsake.forget() }
 
     private func copyScript() -> String {
         let s = store.status()
@@ -72,7 +75,7 @@ import WebKit
     }
     /// Ask the site if there's something newer, at most every ten minutes.
     private func look() {
-        guard asked.map({ Date().timeIntervalSince($0) >= Carried.between }) ?? true else { return }
+        guard App.live, asked.map({ Date().timeIntervalSince($0) >= Carried.between }) ?? true else { return }
         asked = Date()
         let store = store
         Task.detached(priority: .utility) { NSLog("KHG copy: %@", "\(await store.check())") }
@@ -120,6 +123,7 @@ import WebKit
             try? data.write(to: file, options: .atomic)
         }
     }
+    static func forget() { try? FileManager.default.removeItem(at: file) }
     static func script() -> String {
         // Through JSONEncoder, so nothing in it can end the string it sits in.
         guard let kept = try? String(contentsOf: file, encoding: .utf8), let quoted = try? String(data: JSONEncoder().encode(kept), encoding: .utf8) else { return "" }

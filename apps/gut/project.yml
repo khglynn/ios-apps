@@ -1,0 +1,25 @@
+# Gut: a small diary for a touchy stomach. It has no site: everything it does is in the app, and nothing said in it leaves the phone.
+# Its own pages and creatures aren't public yet, so what's here in their place is stand-in/, a plain page that uses the app the
+# same way. A real build is told where the pages are: CARRY_FROM=<their folder> kit/bin/project gut
+name: Gut
+include: [../../kit/app.yml]
+targets:
+  Gut:
+    templates: [App]
+    sources: [App, { path: site, type: folder }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.gut }
+    scheme: { testTargets: [Checks] }
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Gut Diary
+        KHGSite: https://gut.invalid/                    # a name for its pages to be at. `.invalid` is nobody's, for good
+        KHGCarries: true
+        KHGLive: false                                   # there's no site to keep up with, so it never looks for one
+        KHGNoSignal: Close the app and open it again.    # its pages are in the app, so this shows only if they won't load
+        UIUserInterfaceStyle: Automatic
+  Checks:
+    templates: [Checks]
+    sources: [Checks]
+    dependencies: [{ target: Gut }]
