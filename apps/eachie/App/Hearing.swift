@@ -46,13 +46,19 @@ import UIKit
         }
     }
 
-    /// iOS answers these two, and hands over the sound, wherever it likes, so none of the three belongs to the main actor.
+    /// iOS answers these, and hands over the sound and the words, wherever it likes, so none of them belongs to the main actor.
     nonisolated private static func allowed() async -> Bool {
         let speech = await withCheckedContinuation { said in SFSpeechRecognizer.requestAuthorization { said.resume(returning: $0 == .authorized) } }
         guard speech else { return false }
         return await AVAudioApplication.requestRecordPermission()
     }
     nonisolated private static func feed(_ request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock { { sound, _ in request.append(sound) } }
+    nonisolated private static func write(_ request: SFSpeechAudioBufferRecognitionRequest, with recognizer: SFSpeechRecognizer, said: @escaping @Sendable (String, Bool) -> Void) -> SFSpeechRecognitionTask {
+        recognizer.recognitionTask(with: request) { result, error in
+            let words = result?.bestTranscription.formattedString ?? "", over = result?.isFinal == true || error != nil
+            DispatchQueue.main.async { said(words, over) }
+        }
+    }
 
     private func listen(_ mine: Turn) {
         guard let recognizer = SFSpeechRecognizer() ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else { return end(mine, trouble: "none") }
@@ -64,19 +70,16 @@ import UIKit
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+            mine.stage = .listening                      // from here on, ending gives the sound back to whatever was playing
             // A phone with no microphone to give has a format of nothing, and a tap on that closes the app.
             let format = mine.engine.inputNode.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { return end(mine, trouble: "none") }
-            mine.stage = .listening
             mine.engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil, block: Self.feed(mine.request))
             mine.engine.prepare()
             try mine.engine.start()
         } catch { return end(mine, trouble: "none") }
         wait(Self.start, mine)
-        mine.task = recognizer.recognitionTask(with: mine.request) { [weak self] result, error in
-            let words = result?.bestTranscription.formattedString ?? "", over = result?.isFinal == true || error != nil
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.said(words, over, mine) } }
-        }
+        mine.task = Self.write(mine.request, with: recognizer) { [weak self] words, over in MainActor.assumeIsolated { self?.said(words, over, mine) } }
     }
     private func said(_ words: String, _ over: Bool, _ mine: Turn) {
         guard turn === mine else { return }
