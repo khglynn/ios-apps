@@ -14,7 +14,7 @@ import UIKit
     /// headphones, can hold on to a microphone that isn't there any more, and that closes the app.
     @MainActor private final class Turn {
         enum Stage { case asking, listening, closing }
-        var stage = Stage.asking, heard = false
+        var stage = Stage.asking, spoken = Spoken()
         let engine = AVAudioEngine(), request = SFSpeechAudioBufferRecognitionRequest()
         var task: SFSpeechRecognitionTask?, quiet: Task<Void, Never>?
     }
@@ -84,12 +84,12 @@ import UIKit
     private func said(_ words: String, _ over: Bool, _ mine: Turn) {
         guard turn === mine else { return }
         if !words.isEmpty {
-            mine.heard = true
-            tell(["words": words])
+            mine.spoken.hear(words, at: ProcessInfo.processInfo.systemUptime, talking: mine.stage == .listening)
+            tell(["words": mine.spoken.words])
             if mine.stage == .listening { wait(Self.pause, mine) }
         }
         // It gave up while they could still have been talking, so they're told why it stopped.
-        if over { end(mine, trouble: mine.stage == .listening && !mine.heard ? "none" : nil) }
+        if over { end(mine, trouble: mine.stage == .listening && mine.spoken.words.isEmpty ? "none" : nil) }
     }
     private func wait(_ time: Duration, _ mine: Turn) {
         mine.quiet?.cancel()

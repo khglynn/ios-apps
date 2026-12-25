@@ -20,6 +20,7 @@ jobs:
       - run: kit/test/site-store
       - run: kit/test/shop
       - run: kit/test/tips
+      - run: kit/test/spoken
       - run: node --test kit/test/store.test.mjs kit/test/products.test.mjs
   simulator:
     strategy:

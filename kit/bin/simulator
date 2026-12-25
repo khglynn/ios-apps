@@ -6,7 +6,8 @@
 # The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
 # NeverOpened on a phone that hasn't had the app. Those with Store in the name, and kit/ShopChecks, use Xcode's test store
 # (SKTestSession), which answers a run like this one on iOS 26.2 and not on 26.4 or 26.5, where every call fails with
-# SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4. Those with MadeUp in it get a made-up
+# SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4, and so does OutLoud: speech recognition
+# is said not to start on those either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up
 # site at the site's own address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -75,7 +76,7 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
     *NoSignal*) [ -z "$MADE_UP" ] || bring_back; [ -n "$AWAY" ] || { take_away; is_away; } ;;
     *) bring_back ;;
   esac
-  case "$one" in *Store*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
+  case "$one" in *Store*|*OutLoud*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
   for go in first second; do
     echo "== $one, $go go"

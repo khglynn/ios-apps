@@ -37,6 +37,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/bin/keeps-up` | Does such an app take a change from its live site? `simulator` runs it |
 | `kit/test/site-store` | Tests `SiteStore.swift` on any Mac, with no Xcode |
 | `kit/test/shop`, `tips`, `products.test.mjs` | Test the tip, the same way |
+| `kit/test/spoken` | How Eachie puts a spoken question together (`apps/eachie/App/Spoken.swift`) |
 | `kit/test/types [app ...]` | Checks an app's Swift against Apple's frameworks on any Mac, with no Xcode. It builds nothing |
 | `kit/store/push-listing.mjs <app>` | Sends an app's App Store page, `apps/<app>/store/listing.json` and its pictures, to Apple. Without `--write` it only says what would change, and it can't submit an app: that press is Kevin's |
 | `kit/test/store.test.mjs` | Tests every listing and that script, against a stand-in for Apple |
