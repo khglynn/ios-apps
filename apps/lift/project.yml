@@ -8,7 +8,7 @@ targets:
     dependencies: [{ target: RestClock }]
     settings:
       base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.lift }
-    scheme: { testTargets: [Checks] }
+    scheme: { testTargets: [Checks, ShopChecks] }
     info:
       path: Generated/App-Info.plist
       properties:
@@ -46,4 +46,8 @@ targets:
   Checks:
     templates: [Checks]
     sources: [Checks]
+    dependencies: [{ target: Lift }]
+  ShopChecks:
+    templates: [ShopChecks]
+    sources: [App/products.json, store/Products.storekit]
     dependencies: [{ target: Lift }]
