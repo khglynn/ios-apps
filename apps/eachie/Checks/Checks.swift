@@ -4,7 +4,19 @@ import XCTest
 final class Checks: XCTestCase {
     private let app = XCUIApplication()
 
-    func test1_Swipes() {
+    func test1_FirstOpenEver() { time("fresh install, cold Simulator") }
+    func test2_LaterOpens() { for n in 1...4 { time("later open \(n)"); app.terminate() } }
+    func test3_NeverOpenedBefore() { time("fresh install, warm Simulator") }
+    private func time(_ what: String) {
+        app.launch()
+        _ = app.staticTexts["watching"].waitForExistence(timeout: 60)
+        for _ in 0..<40 { if app.staticTexts["watching"].label.contains("ON THE SCREEN") { break }; sleep(1) }
+        sleep(1)
+        print("RESULT \(what): \(app.staticTexts["watching"].label.components(separatedBy: " GESTURES")[0])")
+    }
+
+    func test4_Swipes() {
+        app.launchEnvironment["KHG_PLAIN"] = "1"
         app.launch()
         XCTAssert(app.webViews.staticTexts["Page one"].waitForExistence(timeout: 60))
         for (what, tap) in [("linked", "Go to the linked page"), ("pushed", "Push a page")] {
@@ -20,7 +32,7 @@ final class Checks: XCTestCase {
             if there.exists { app.terminate(); app.launch(); sleep(5) }
         }
     }
-    func test2_Safari() {
+    func test5_Safari() {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCUIDevice.shared.system.open(URL(string: "https://example.com")!)
         XCTAssert(safari.wait(for: .runningForeground, timeout: 30)); sleep(8)
