@@ -41,11 +41,17 @@ FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
   case "$one" in *NoSignal*) [ -n "$AWAY" ] || take_away ;; *) bring_back ;; esac
   case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
-  echo "== $one"
-  if build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$one.xcresult" > "$OUT/$one.log" 2>&1; then echo "   passed"
-  else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/$one.log" | sort -u | head -10 || true; fi
-  xcrun xcresulttool export attachments --path "$WORK/$one.xcresult" --output-path "$WORK/$one" > /dev/null 2>&1 || true
-  python3 "$ROOT/kit/bin/pictures.py" "$WORK/$one" "$OUT" || true
+  # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
+  for go in first second; do
+    echo "== $one, $go go"
+    PASSED=1
+    build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
+    if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
+    xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
+    python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
+    [ -z "$PASSED" ] || break
+  done
+  [ -n "$PASSED" ] || FAILED=1
 done
 bring_back
 

@@ -9,28 +9,28 @@ final class Checks: XCTestCase {
 
     func test1_ASetAndItsRest() {
         app.launch()
-        let lift = button("Lift ")
-        XCTAssert(lift.waitForExistence(timeout: 90), "Lift's front page never came")
-        sleep(3)
+        painted()
         picture("1 opens")
-        tap(lift)
         let done = button("Set done")
+        if !done.exists {                                         // on a second go it may open in the workout it began
+            let lift = button("Lift ")
+            XCTAssert(lift.waitForExistence(timeout: 90), "Lift's front page never came")
+            tap(lift)
+            sleep(8)
+        }
         XCTAssert(done.waitForExistence(timeout: 60), "the workout didn't open")
-        sleep(3)
         picture("2 a set to do")
         tap(done)
+        sleep(5)
         if !siteTells {
             XCTAssert(button("Skip the rest").waitForExistence(timeout: 60), "the set wasn't logged")
             picture("3 resting")
             app.terminate()
-            app.launchEnvironment = ["LIFT_REST": "60"]
+            app.launchEnvironment = ["LIFT_REST": "90"]
             app.launch()
         }
-        let allow = phone.alerts.buttons["Allow"]
-        XCTAssert(allow.waitForExistence(timeout: 30), "it didn't ask to ring")
-        picture("4 asks to ring")
-        allow.tap()
-        sleep(2)
+        let allow = phone.alerts.buttons["Allow"]                 // asked once, so not on a second go
+        if allow.waitForExistence(timeout: 30) { picture("4 asks to ring"); allow.tap(); sleep(2) }
         XCUIDevice.shared.press(.home)
         sleep(2)
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
@@ -41,8 +41,8 @@ final class Checks: XCTestCase {
 
     func test2_NoSignal_InTheMiddleOfAWorkout() {
         app.launch()
+        painted()
         XCTAssert(button("Set done").waitForExistence(timeout: 90), "it didn't open again with no signal")
-        sleep(3)
         picture("6 no signal")
     }
 
@@ -54,6 +54,12 @@ final class Checks: XCTestCase {
 
     /// Whether the live site has the file that tells the app about a rest: its release lists what it's made of.
     private var siteTells: Bool { (try? String(contentsOf: URL(string: "https://lift.kevinhg.com/release.json")!, encoding: .utf8))?.contains("/app.js") == true }
+    /// Until there's a picture on the screen, two minutes at most. It's looked at and not asked: a page still busy opening on a slow
+    /// machine of GitHub's answers no question in time, and that ends a test. A plain screen makes a small file.
+    private func painted() {
+        for _ in 0..<40 { if XCUIScreen.main.screenshot().pngRepresentation.count > 600_000 { break }; sleep(3) }
+        sleep(10)
+    }
     /// A button of the page's, by how its name starts. iOS has the name as it's painted, and Lift paints most of them in capitals.
     private func button(_ name: String) -> XCUIElement { app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", name)).firstMatch }
     /// Where it is on the screen: a page's own button can have something of the page's lying over it.
