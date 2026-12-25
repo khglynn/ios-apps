@@ -68,7 +68,8 @@ bring_back
 if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
   echo "== what it sells, against Apple's own test store"
   use "$(phone 26.4)"
-  if build test-without-building -only-testing:ShopChecks > "$OUT/shop.log" 2>&1; then echo "   passed"
+  # Three times over: a check that leans on what the one before it left behind passes once by luck.
+  if build test-without-building -only-testing:ShopChecks -test-iterations 3 > "$OUT/shop.log" 2>&1; then echo "   passed"
   else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/shop.log" | sort -u | head -20 || true; fi
 fi
 
