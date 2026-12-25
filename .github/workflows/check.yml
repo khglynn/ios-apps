@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [lift]
+        app: [voting]
     # A named macOS, so a new Xcode only comes in by a change here.
     runs-on: macos-26
     timeout-minutes: 45
