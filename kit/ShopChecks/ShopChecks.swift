@@ -84,6 +84,11 @@ import XCTest
         await until("it never came") { self.on?["id"] as? String == self.large }
     }
 
+    /// Or a listener that hears nothing would pass every check above, by asking.
+    func test7_AppleNearlyAlwaysSaysSoItself() {
+        XCTAssertGreaterThan(Self.saidSo, Self.hadToAsk * 3)
+    }
+
     // MARK: -
 
     private var items: [[String: Any]] { said.last?["items"] as? [[String: Any]] ?? [] }
@@ -99,11 +104,17 @@ import XCTest
         let got = await ask(what, id)
         XCTAssertEqual(got, want, line: line)
     }
+    /// Waits for Apple to say so. Its test store now and then never does (twice in 200, December 25, 2026: it had the sale and its list
+    /// was right, and nothing came), so then it's asked, as the app asks each time it comes to the front. That has to be right.
     private func until(_ otherwise: String, line: UInt = #line, _ so: () -> Bool) async {
-        for _ in 0..<100 { if so() { return }; try? await Task.sleep(for: .milliseconds(100)) }
-        let told = said.map { one in ["did", "answer", "why", "id"].compactMap { one[$0] as? String }.joined(separator: " ") }
-        XCTFail("\(otherwise). \(await apples()). The page was told: \(told.joined(separator: ", "))", line: line)
+        for _ in 0..<100 { if so() { Self.saidSo += 1; return }; try? await Task.sleep(for: .milliseconds(100)) }
+        let told = said.map { one in ["did", "answer", "why", "id"].compactMap { one[$0] as? String }.joined(separator: " ") }.joined(separator: ", "), had = await apples()
+        await ask("look")
+        XCTAssert(so(), "\(otherwise), not on the next look either. \(had). The page was told: \(told)", line: line)
+        Self.hadToAsk += 1
+        print("\(otherwise), and the next look had it right. \(had). The page was told: \(told)")
     }
+    private static var saidSo = 0, hadToAsk = 0
     /// What Apple's side has when something didn't come, to tell its test store having a bad day from a mistake of ours.
     private func apples() async -> String {
         let made = apple.allTransactions().map { "\($0.productIdentifier)\($0.pendingAskToBuyConfirmation ? " (waiting)" : "")" }
