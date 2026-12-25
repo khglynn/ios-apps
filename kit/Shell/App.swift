@@ -28,6 +28,10 @@ enum App {
     static func inside(_ url: URL) -> URL {
         guard carries, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
         parts.scheme = Carried.scheme
+        // A site can be one folder of its address (eachie.ai/iphone). That folder is the top of the copy.
+        let folder = site.path().hasSuffix("/") ? String(site.path().dropLast()) : site.path()
+        if !folder.isEmpty, parts.path == folder || parts.path.hasPrefix(folder + "/") { parts.path.removeFirst(folder.count) }
+        if parts.path.isEmpty { parts.path = "/" }
         return parts.url ?? home
     }
     static func isInside(_ url: URL) -> Bool { carries ? url.scheme == Carried.scheme : isHome(url) }
