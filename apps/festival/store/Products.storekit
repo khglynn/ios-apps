@@ -1,0 +1,90 @@
+{
+  "identifier": "8FFAAF97",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "BF672027",
+      "localizations": [],
+      "name": "Monthly tip",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "1.11",
+          "familyShareable": false,
+          "internalID": "04DB8D83",
+          "localizations": [
+            {
+              "description": "A tip each month. Adds a thank-you line.",
+              "displayName": "Small monthly tip",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kevinhg.festival.tip.monthly.small",
+          "referenceName": "Small monthly tip",
+          "groupNumber": 3,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1M",
+          "subscriptionGroupID": "BF672027",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.22",
+          "familyShareable": false,
+          "internalID": "B722A1CB",
+          "localizations": [
+            {
+              "description": "A tip each month. Adds a thank-you line.",
+              "displayName": "Medium monthly tip",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kevinhg.festival.tip.monthly.medium",
+          "referenceName": "Medium monthly tip",
+          "groupNumber": 2,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1M",
+          "subscriptionGroupID": "BF672027",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "3.33",
+          "familyShareable": false,
+          "internalID": "9F63F2DF",
+          "localizations": [
+            {
+              "description": "A tip each month. Adds a thank-you line.",
+              "displayName": "Large monthly tip",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kevinhg.festival.tip.monthly.large",
+          "referenceName": "Large monthly tip",
+          "groupNumber": 1,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1M",
+          "subscriptionGroupID": "BF672027",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

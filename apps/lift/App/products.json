@@ -1,0 +1,33 @@
+{
+  "sheet": {
+    "button": "Leave a monthly tip",
+    "title": "Spot me",
+    "words": "I’m Kevin. I make Lift on my own time, and training with it is free.",
+    "line": "Thank you for the spot.",
+    "privacy": "https://lift.kevinhg.com/privacy"
+  },
+  "group": "Monthly tip",
+  "products": [
+    {
+      "id": "com.kevinhg.lift.tip.monthly.small",
+      "kind": "monthly",
+      "name": "Small monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 3
+    },
+    {
+      "id": "com.kevinhg.lift.tip.monthly.medium",
+      "kind": "monthly",
+      "name": "Medium monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 2
+    },
+    {
+      "id": "com.kevinhg.lift.tip.monthly.large",
+      "kind": "monthly",
+      "name": "Large monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 1
+    }
+  ]
+}

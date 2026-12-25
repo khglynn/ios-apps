@@ -1,0 +1,8 @@
+#!/bin/bash
+# The whole way round on any Mac, no Xcode: a page with a <tip-jar> in a real WebKit view, tips.js put there by the real door
+# (ShopDoor.swift), and the real rules (Shop.swift). Only Apple is made up. kit/test/tips [folder] also leaves pictures there.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+out="$(mktemp -d)"
+swiftc -parse-as-library -o "$out/tips" "$here"/../Shell/{Shop,ShopDoor}.swift "$here/made-up-apple.swift" "$here/tips-page.swift"
+"$out/tips" "$here/../Shell/tips.js" "${1:-}"

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What an app sells, and the rules it's sold by. A page draws the shop and asks; this decides. What each side says is in SHOP.md.
+/// What an app sells, and the rules it's sold by. A page draws it and asks (tips.js); this decides. What each side says is in SHOP.md.
 ///
 ///   - Only what's in the app's own products.json is for sale, so a page can't sell something Apple never reviewed.
 ///   - One of Apple's sheets at a time, and a page that keeps opening them for nothing has to wait.
@@ -11,21 +11,28 @@ import Foundation
 ///
 /// Foundation only, so kit/test/shop can run it on any Mac with a made-up Apple. AppleTill.swift is the real one.
 @MainActor final class Shop {
-    /// A line of products.json. A tip can be given again and again and unlocks nothing; a forever is bought once and kept.
+    /// A line of products.json. `monthly` renews until they stop it, one at a time. A `tip` can be given again and again. Neither
+    /// unlocks anything. A `forever` is bought once and kept. No app sells the last two yet.
     struct Item: Decodable {
-        enum Kind: String, Decodable { case tip, forever }
+        enum Kind: String, Decodable { case monthly, tip, forever }
         let id: String, kind: Kind, name: String
     }
-    private struct Products: Decodable { let products: [Item] }
+    /// The sheet's words, from the same file, so what someone reads beside a price is what Apple reviewed.
+    struct Words: Codable { let button: String, title: String, words: String, line: String, privacy: String, terms: String? }
+    private struct Products: Decodable { let sheet: Words, products: [Item] }
+    /// What this phone writes down.
+    private struct Kept: Codable, Equatable { var owned: Set<String> = [], monthly: Monthly? }
     /// What was asked for came to this, and why when it came to nothing.
     private typealias Answer = (said: String, why: String?)
 
     /// Where everything said to the page goes (ShopDoor.swift).
     var say: ([String: Any]) -> Void = { _ in }
 
-    private let items: [Item], till: Till, file: URL, now: () -> Date
+    private let items: [Item], words: Words, till: Till, file: URL, now: () -> Date
     private var tags: [String: Tag] = [:]
-    private var owned: Set<String>
+    private var kept: Kept
+    /// The monthly tip that's on right now. One Apple hasn't said more about is over on the day it was paid up to.
+    private var monthly: Monthly? { kept.monthly.flatMap { $0.until > now() ? $0 : nil } }
     /// What one of Apple's sheets is up for, and whether that very thing came in by the other door meanwhile.
     private var sheet: String?, came = false
     /// When Apple's last few sheets came to nothing.
@@ -39,15 +46,17 @@ import Foundation
     init?(products: Data, till: Till, file: URL, now: @escaping () -> Date = { .now }) {
         guard let read = try? JSONDecoder().decode(Products.self, from: products), !read.products.isEmpty else { return nil }
         items = read.products
+        words = read.sheet
         self.till = till
         self.file = file
         self.now = now
-        owned = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) } ?? []
+        kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
     }
 
     /// As the app launches, before any page: Apple hands over unfinished sales once, to whoever is listening right then.
     func start() {
         Task { await till.listen { await self.arrived($0) } }
+        Task { await till.watch { await self.changed() } }
         Task { await count() }
     }
 
@@ -60,6 +69,7 @@ import Foundation
         case "look": await look(ask)
         case "buy": tell("buy", await buy(id ?? ""), id, ask)
         case "restore": tell("restore", await restore(), nil, ask)
+        case "manage": tell("manage", await manage(), nil, ask)
         default: tell(what, ("refused", "unknown"), id, ask)       // a page newer than this app
         }
     }
@@ -76,11 +86,12 @@ import Foundation
     }
 
     private func buy(_ id: String) async -> Answer {
-        guard items.contains(where: { $0.id == id }) else { return ("refused", "unknown") }
+        guard let kind = kind(id) else { return ("refused", "unknown") }
         guard till.open else { return ("refused", "off") }
         guard sheet == nil else { return ("refused", "busy") }
         guard !tooMany else { return ("refused", "wait") }
-        guard !owned.contains(id) else { return ("refused", "owned") }
+        // Another amount is a change to the one they have, and Apple's own sheet does that (manage).
+        guard kind == .monthly ? monthly == nil : !kept.owned.contains(id) else { return ("refused", "owned") }
         sheet = id
         came = false
         defer { sheet = nil }
@@ -119,6 +130,18 @@ import Foundation
         return ("restored", nil)
     }
 
+    /// Apple's own sheet for changing the amount or stopping.
+    private func manage() async -> Answer {
+        guard sheet == nil else { return ("refused", "busy") }
+        guard !tooMany else { return ("refused", "wait") }
+        sheet = "manage"
+        defer { sheet = nil }
+        wasted.append(now())
+        do { try await till.manage() } catch { return why(error) }
+        await count()
+        return ("managed", nil)
+    }
+
     private func why(_ error: Error) -> Answer {
         switch error as? TillTrouble {
         case .closed: ("closed", nil)
@@ -133,51 +156,70 @@ import Foundation
 
     // MARK: Sales
 
-    /// A sale that came from somewhere else: a parent's yes, a bank's, another phone, a family. Or one taken back.
+    private func kind(_ id: String) -> Item.Kind? { items.first { $0.id == id }?.kind }
+
+    /// A sale that came from somewhere else: a parent's yes, a bank's, another phone, the next month's. Or one taken back.
     private func arrived(_ sale: Sale) async {
-        let mine = sale.item == sheet && !sale.takenBack, had = owned.contains(sale.item)
+        let mine = sale.item == sheet && !sale.takenBack, before = kept, had = monthly
         guard let kind = await honour(sale) else { return }
         if mine { came = true; thanked.insert(sale.number); return }       // buy() is about to say so
         switch kind {
+        case .monthly: if monthly != had { news(had == nil ? "came" : monthly == nil ? "gone" : "changed", sale.item) }
         case .tip: if !sale.takenBack, thanked.insert(sale.number).inserted { news("came", sale.item) }
-        case .forever: if owned.contains(sale.item) != had { news(had ? "gone" : "came", sale.item) }
+        case .forever: if kept != before { news(sale.takenBack ? "gone" : "came", sale.item) }
         }
+    }
+
+    /// Apple says a monthly tip was stopped, started again, or moved to another amount.
+    private func changed() async {
+        let had = monthly
+        await count()
+        if monthly != had, let id = (monthly ?? had)?.item { news("changed", id) }
     }
 
     /// Honours a sale, and only then tells Apple it's finished. One this version of the app doesn't sell is left with Apple, for a
     /// version that does.
     @discardableResult private func honour(_ sale: Sale) async -> Item.Kind? {
-        guard let kind = items.first(where: { $0.id == sale.item })?.kind else { return nil }
-        if kind == .forever {
-            if sale.takenBack { owned.remove(sale.item) } else { owned.insert(sale.item) }
-            guard save() else { return kind }
-            if sale.takenBack { await count() }      // it may still be theirs another way: bought by one, shared by another
+        guard let kind = kind(sale.item) else { return nil }
+        switch kind {
+        case .tip: break
+        case .forever: if sale.takenBack { kept.owned.remove(sale.item) } else { kept.owned.insert(sale.item) }
+        case .monthly:
+            if sale.takenBack { kept.monthly = nil }
+            // A month that's already over has nothing left to honour.
+            else if let until = sale.until, until > now() { kept.monthly = Monthly(item: sale.item, since: sale.since, until: until, renews: true) }
         }
+        guard kind == .tip || save() else { return kind }
+        if sale.takenBack { await count() }      // it may still be theirs: bought by one and shared by another, or an earlier month
         await sale.finish()
         return kind
     }
 
     /// What this person owns: Apple's list, and what this phone remembers that Apple hasn't said was taken back.
     private func count() async {
+        let before = kept
         let listed = Set(await till.owned().filter { !$0.takenBack }.map(\.item))
         var gone: Set<String> = []
-        for id in owned.subtracting(listed) where await till.latest(id)?.takenBack == true { gone.insert(id) }
-        let next = owned.union(listed).subtracting(gone)
-        if next != owned { owned = next; save() }
+        for id in kept.owned.subtracting(listed) where await till.latest(id)?.takenBack == true { gone.insert(id) }
+        kept.owned = kept.owned.union(listed).subtracting(gone)
+
+        if let on = await till.monthly(), kind(on.item) == .monthly, on.until > now() { kept.monthly = on }
+        else if let mine = kept.monthly { if await till.latest(mine.item)?.takenBack == true || mine.until <= now() { kept.monthly = nil } }
+        if kept != before { save() }
     }
 
     @discardableResult private func save() -> Bool {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(owned.sorted()).write(to: file, options: .atomic)
+            try JSONEncoder().encode(kept).write(to: file, options: .atomic)
             return true
         } catch { return false }
     }
 
     private func price() async -> Bool {
         guard let found = try? await till.tags(for: items.map(\.id)), !found.isEmpty else { return false }
-        // Something set up at Apple as the wrong type isn't sold: a skin that Apple thinks gets used up would be gone on the next phone.
-        tags = found.filter { id, tag in items.contains { $0.id == id && ($0.kind == .forever) == tag.lasts } }
+        // Something set up at Apple as another type isn't sold: a monthly tip that Apple charges every week, say.
+        tags = found.filter { $0.value.kind == kind($0.key) }
         return true
     }
 
@@ -193,8 +235,16 @@ import Foundation
         all["why"] = answer.why
         all["id"] = id
         all["ask"] = ask
+        all["sheet"] = ["button": words.button, "title": words.title, "words": words.words, "line": words.line, "privacy": words.privacy, "terms": words.terms].compactMapValues { $0 }
+        if let on = monthly {
+            var one: [String: Any] = ["id": on.item, "since": on.since.timeIntervalSince1970 * 1000, "until": on.until.timeIntervalSince1970 * 1000]
+            one["renews"] = on.renews
+            one["next"] = on.next
+            all["monthly"] = one
+        }
         all["items"] = items.map { item in
-            var one: [String: Any] = ["id": item.id, "kind": item.kind.rawValue, "name": tags[item.id]?.name ?? item.name, "owned": owned.contains(item.id)]
+            var one: [String: Any] = ["id": item.id, "kind": item.kind.rawValue, "name": tags[item.id]?.name ?? item.name,
+                                      "owned": kept.owned.contains(item.id) || monthly?.item == item.id]
             one["price"] = tags[item.id]?.price
             return one
         }
@@ -215,16 +265,24 @@ import Foundation
     func owned() async -> [Sale]
     /// The newest sale of one thing, even one taken back.
     func latest(_ id: String) async -> Sale?
+    /// The monthly tip that's on, by Apple's list.
+    func monthly() async -> Monthly?
     func unfinished() async -> [Sale]
     /// Fetches everything from Apple again. iOS may ask for a password.
     func sync() async throws
+    /// Puts up Apple's sheet for changing or stopping what renews.
+    func manage() async throws
     /// Hears of every sale made or changed somewhere else, for as long as the app runs.
     func listen(_ heard: @escaping @MainActor (Sale) async -> Void) async
+    /// Hears that a monthly tip was stopped, started again or changed, for as long as the app runs.
+    func watch(_ changed: @escaping @MainActor () async -> Void) async
 }
-/// `lasts`: bought once and kept, by Apple's own record of what type it is.
-struct Tag { let name: String, price: String, lasts: Bool }
-/// A sale Apple has signed for. `number` is Apple's.
-struct Sale { let number: String, item: String, takenBack: Bool, finish: @MainActor () async -> Void }
+/// `kind`: by Apple's own record of what type it is. Nil for a type this app has no word for.
+struct Tag { let name: String, price: String, kind: Shop.Item.Kind? }
+/// A sale Apple has signed for. `number` is Apple's. `since` is the first of its line, `until` the day a month is paid up to.
+struct Sale { let number: String, item: String, takenBack: Bool, since: Date, until: Date?, finish: @MainActor () async -> Void }
+/// A monthly tip that's on. `renews` is false once they've stopped it, and nil when Apple hasn't said. `next`: another amount from then on.
+struct Monthly: Codable, Equatable { let item: String, since: Date, until: Date; var renews: Bool? = nil, next: String? = nil }
 /// `unsure`: Apple said yes, but its signature didn't check out here. `waiting`: a parent or a bank has to say yes first.
 enum Sold { case yes(Sale), unsure, waiting, closed }
 enum TillTrouble: Error { case signal, closed, off, other }
