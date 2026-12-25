@@ -57,7 +57,8 @@ import XCTest
         let first = try XCTUnwrap(on?["until"] as? Double), since = try XCTUnwrap(on?["since"] as? Double)
         try apple.forceRenewalOfSubscription(productIdentifier: small)
         await until("the next month never came") { (self.on?["until"] as? Double ?? 0) > first }
-        XCTAssertEqual(try XCTUnwrap(on?["since"] as? Double), since, accuracy: 1000)
+        // Apple's test store dates the next month's first day by when it was made to renew, 8 seconds on for a slow Mac. The page shows a month.
+        XCTAssertEqual(try XCTUnwrap(on?["since"] as? Double), since, accuracy: 60_000)
         // Apple's test store can miss this: its own list went on saying it renews (seen December 25, 2026). So it's told until it has it.
         for _ in 0..<5 {
             try apple.disableAutoRenewForTransaction(identifier: XCTUnwrap(apple.allTransactions().map(\.identifier).max()))
