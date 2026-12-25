@@ -7,7 +7,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 | App | Site, and its repo | How it opens | At Apple |
 |---|---|---|---|
 | **Lift** (`apps/lift`) | lift.kevinhg.com, khglynn/wkt `site/` | the live site | `com.kevinhg.lift`, Apple ID 6851961466 |
-| **The Voting App** (`apps/voting`; in no workflow yet, because it builds once its site lists its files) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
+| **The Voting App** (`apps/voting`) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.

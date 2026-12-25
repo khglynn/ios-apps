@@ -42,7 +42,11 @@ use "$MAIN"
 
 AWAY=""
 fresh_names() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; }
-take_away() { printf '127.0.0.1 %s\n::1 %s\n' "$HOST" "$HOST" | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; }
+take_away() { printf '127.0.0.1 %s\n::1 %s\n' "$HOST" "$HOST" | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; is_away; }
+is_away() {  # or a NoSignal test would pass with the site right there
+  for _ in 1 2 3 4 5; do curl -s -m 5 -o /dev/null "https://$HOST/" || return 0; sleep 2; done
+  echo "$HOST can still be reached, so a check with no signal would prove nothing"; exit 1
+}
 bring_back() { [ -z "$AWAY" ] || { sudo sed -i '' "/ $HOST\$/d" /etc/hosts; AWAY=""; fresh_names; }; }
 trap bring_back EXIT
 
@@ -50,10 +54,11 @@ FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
   case "$one" in *NoSignal*) [ -n "$AWAY" ] || take_away ;; *) bring_back ;; esac
   case "$one" in *Store*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
-  case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
   for go in first second; do
     echo "== $one, $go go"
+    # Before each go: a second go on a phone that opened it in the first would prove nothing.
+    case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
     PASSED=1
     build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
     if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi

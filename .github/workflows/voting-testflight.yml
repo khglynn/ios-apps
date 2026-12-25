@@ -1,0 +1,17 @@
+# The Voting App to TestFlight, whenever a merge changes the app. A change to vote.kevinhg.com needs no build: the app carries the
+# site and fetches what changed (kit/Shell/SiteStore.swift). Each build here takes that day's site with it.
+name: The Voting App to TestFlight
+on:
+  push:
+    branches: [main]
+    paths: ["kit/**", "apps/voting/**", "!apps/voting/store/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight-voting
+jobs:
+  send:
+    uses: ./.github/workflows/testflight.yml
+    with: { app: voting }
+    secrets: inherit
