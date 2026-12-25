@@ -1,0 +1,17 @@
+# Gut to TestFlight, for Kevin's phone only, whenever a merge changes the app. A change to gut.kevinhg.com needs no build: the
+# app opens the live site.
+name: Gut to TestFlight
+on:
+  push:
+    branches: [main]
+    paths: ["kit/**", "apps/gut/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight-gut
+jobs:
+  send:
+    uses: ./.github/workflows/testflight.yml
+    with: { app: gut }
+    secrets: inherit

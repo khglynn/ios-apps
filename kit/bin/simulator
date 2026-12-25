@@ -6,7 +6,8 @@
 # The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
 # NeverOpened on a phone that hasn't had the app. Those with Store in the name, and kit/ShopChecks, use Xcode's test store
 # (SKTestSession), which answers a run like this one on iOS 26.2 and not on 26.4 or 26.5, where every call fails with
-# SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4.
+# SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4. Those with MadeUp in it get a made-up
+# site at the site's own address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
@@ -42,17 +43,34 @@ use "$MAIN"
 
 AWAY=""
 fresh_names() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; }
-take_away() { printf '127.0.0.1 %s\n::1 %s\n' "$HOST" "$HOST" | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; is_away; }
+take_away() { AWAY=1; for host in "${@:-$HOST}"; do printf '127.0.0.1 %s # kit\n::1 %s # kit\n' "$host" "$host"; done | sudo tee -a /etc/hosts > /dev/null; fresh_names; }
 is_away() {  # or a NoSignal test would pass with the site right there
   for _ in 1 2 3 4 5; do curl -s -m 5 -o /dev/null "https://$HOST/" || return 0; sleep 2; done
   echo "$HOST can still be reached, so a check with no signal would prove nothing"; exit 1
 }
-bring_back() { [ -z "$AWAY" ] || { sudo sed -i '' "/ $HOST\$/d" /etc/hosts; AWAY=""; fresh_names; }; }
+bring_back() {
+  [ -z "$MADE_UP" ] || { sudo pkill -f "$ROOT/apps/$NAME/made-up/site.py" || true; sudo rm -rf "$WORK/made-up"; MADE_UP=""; }
+  [ -z "$AWAY" ] || { sudo sed -i '' '/ # kit$/d' /etc/hosts; AWAY=""; fresh_names; }
+}
+MADE_UP=""
+make_up() {
+  bring_back
+  MADE_UP=1
+  sudo python3 "$ROOT/apps/$NAME/made-up/site.py" "$WORK/made-up" >> "$OUT/made-up site.log" 2>&1 &
+  for _ in $(seq 60); do [ -f "$WORK/made-up/hosts" ] && break; sleep 1; done
+  xcrun simctl keychain "$UDID" add-root-cert "$WORK/made-up/ca.pem"
+  take_away $(cat "$WORK/made-up/hosts")
+}
 trap bring_back EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitHub: the line above still has to run
 
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
-  case "$one" in *NoSignal*) [ -n "$AWAY" ] || take_away ;; *) bring_back ;; esac
+  case "$one" in
+    *MadeUp*) [ -n "$MADE_UP" ] || make_up ;;
+    *NoSignal*) [ -z "$MADE_UP" ] || bring_back; [ -n "$AWAY" ] || { take_away; is_away; } ;;
+    *) bring_back ;;
+  esac
   case "$one" in *Store*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
   for go in first second; do
