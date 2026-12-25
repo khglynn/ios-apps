@@ -1,60 +1,147 @@
 import StoreKitTest
 import XCTest
 
-/// Thrown away after one run: the app's own half, against a stand-in page (.try).
+/// Eachie opened and used, in the Simulator. kit/bin/simulator runs these in order: eachie.ai can't be reached for the ones named
+/// NoSignal, and the last is on a phone that never had the app. The answers are made up (App/MadeUp.swift), so a run costs nothing.
+/// Deleting goes to the real eachie.ai, which is how this knows the app can talk to it.
 final class Checks: XCTestCase {
     private let app = XCUIApplication()
-    override func setUp() { continueAfterFailure = true }
+    override func setUp() { continueAfterFailure = false }
 
-    func test1_OpensSharesAndMadeUp() {
-        app.launchEnvironment["KHG_MADE_UP"] = "1"
-        app.launch()
-        XCTAssert(words("app://eachie.ai/").waitForExistence(timeout: 60), "the page never came, or isn't at the top")
+    func test1_AQuestionAndWhoAgrees() {
+        open(madeUp: true)
         picture("1 opens")
-        app.webViews.buttons["Ask the made-up eight"].firstMatch.tap()
-        XCTAssert(words("came back with 9 parts").waitForExistence(timeout: 30), "the made-up answers didn't come")
-        picture("2 made up")
-        app.webViews.buttons["Share"].firstMatch.tap()
-        sleep(4)
-        picture("3 share")
+        type("Is it true you should never wash cast iron with soap?")
+        picture("2 typed")
+        tap(button("Ask"))
+        XCTAssert(words("Before you ask").waitForExistence(timeout: 10), "it sent a question without asking first")
+        for company in ["Anthropic", "OpenAI", "Google", "SpaceXSI", "DeepSeek", "Mistral", "Alibaba", "Meta", "OpenRouter"] { XCTAssert(words(company).exists, "\(company) isn't named before a question goes to it") }
+        sleep(1)
+        picture("3 it asks first")
+        tap(button("OK, ask them"))
+        XCTAssert(words("of eight are in").waitForExistence(timeout: 15), "nobody is answering")
+        sleep(2)
+        picture("4 they come in")
+        XCTAssert(words("Six to two").waitForExistence(timeout: 30), "it never said who agrees")
+        XCTAssert(words("Grok and DeepSeek differ").exists)
+        sleep(2)
+        picture("5 who agrees")
+        tap(button("Read both"))
+        XCTAssert(words("On a new pan").waitForExistence(timeout: 5) || words("new pan").exists, "the ones who differ didn't open")
+        sleep(1)
+        picture("6 the ones who differ")
+        tap(button("Share"))
+        sleep(3)
+        picture("7 share")
     }
-    func test2_OutLoud() {
-        app.launch()
-        XCTAssert(words("app://eachie.ai/").waitForExistence(timeout: 60))
-        app.webViews.buttons["Ask out loud"].firstMatch.tap()
+
+    func test2_PutAwayAndComeBack() {
+        open(madeUp: true)
+        type("Do houseplants clean the air?")
+        tap(button("Ask"))
+        XCTAssert(words("Asking all eight").waitForExistence(timeout: 15) || words("in").exists, "it asked for a yes twice")
+        XCUIDevice.shared.press(.home)
+        sleep(12)
+        app.activate()
+        XCTAssert(words("All eight agree").waitForExistence(timeout: 40), "the answer wasn't there on the way back")
+        sleep(2)
+        picture("8 all eight agree")
+        // The phone's own way back: a swipe from the edge.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        XCTAssert(words("Lately").waitForExistence(timeout: 10), "a swipe from the edge didn't go back")
+        sleep(1)
+        picture("9 lately")
+    }
+
+    func test3_OutLoud() {
+        open(madeUp: true)
+        tap(button("Ask out loud"))
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for n in 1...2 {
-            let there = phone.alerts.firstMatch.waitForExistence(timeout: 10)
-            picture("4 alert \(n)")
-            guard there else { break }
-            print("ALERT \(n):", phone.alerts.firstMatch.label, phone.alerts.buttons.allElementsBoundByIndex.map(\.label))
-            phone.alerts.buttons.element(boundBy: phone.alerts.buttons.count - 1).tap()
+        for name in ["10 may it listen", "11 may it write it down"] {
+            let yes = phone.alerts.buttons["Allow"].firstMatch
+            guard yes.waitForExistence(timeout: 10) else { break }
+            picture(name)
+            yes.tap()
             sleep(1)
         }
-        sleep(3)
-        picture("5 listening")
-        XCTAssert(words("heard").waitForExistence(timeout: 20), "it never said it was done")
-        picture("6 heard")
-        XCTAssert(app.state == .runningForeground, "it closed")
+        // The Simulator on GitHub's Macs may have no microphone. Then it says so, and typing still works.
+        XCTAssert(button("Stop listening").waitForExistence(timeout: 5) || words("The microphone isn’t available").exists, "it neither listened nor said why not")
+        picture("12 out loud")
+        sleep(11)
+        XCTAssertFalse(button("Stop listening").exists, "it never stopped listening")
+        type("Can you still type?")
     }
-    func test3_Tip() throws {
+
+    func test4_NoSignal_TheAnswersAreStillHere() {
+        open(madeUp: false)
+        XCTAssert(words("Soap on cast iron").waitForExistence(timeout: 20), "what they asked before is gone")
+        type("Is anybody there?")
+        tap(button("Ask"))
+        XCTAssert(words("No signal").waitForExistence(timeout: 60), "it didn't say there's no signal")
+        sleep(1)
+        picture("13 no signal")
+        tap(words("Soap on cast iron"))
+        XCTAssert(words("Six to two").waitForExistence(timeout: 10), "an old answer didn't open")
+    }
+
+    func test5_SettingsAndATip() throws {
+        // Xcode's own test store, in place of Apple's: the same three tips, with made-up amounts (kit/store/products.mjs).
         let store = try SKTestSession(configurationFileNamed: "Products")
         store.disableDialogs = true
         store.clearTransactions()
-        app.launch()
-        let tip = app.webViews.buttons["Leave a monthly tip"].firstMatch
-        XCTAssert(tip.waitForExistence(timeout: 30), "no tip to leave")
-        picture("7 tip")
-        tip.tap()
+        open(madeUp: false)
+        tap(button("Settings"))
+        XCTAssert(words("Who sees your questions").waitForExistence(timeout: 10), "Settings didn't open")
+        let tip = button("Leave a monthly tip")
+        let sells = tip.waitForExistence(timeout: 20)
+        sleep(1)
+        picture("14 settings")
+        XCTAssert(sells, "no tip to leave: did the test store answer?")
+        tap(tip)
+        XCTAssert(words("doesn’t buy more questions").waitForExistence(timeout: 10), "the tip's sheet never came")
+        sleep(1)
+        picture("15 the tip")
+        tap(words("Small monthly tip"))
+        XCTAssert(words("Thank you").waitForExistence(timeout: 30), "a tip was left and nothing said thanks")
         sleep(2)
-        picture("8 the sheet")
+        picture("16 thanks")
     }
-    func test4_NoSignal_NeverOpenedBefore() {
+
+    /// The real eachie.ai, from inside the app: what they asked has to go from the server too.
+    func test6_DeletingReachesEachie() {
+        open(madeUp: false)
+        tap(button("Settings"))
+        tap(words("Delete everything you’ve asked"))
+        tap(button("Delete it all"))
+        XCTAssert(words("Deleted, here and on Eachie’s server").waitForExistence(timeout: 30), "the app can't reach eachie.ai")
+        sleep(1)
+        picture("17 deleted")
+    }
+
+    func test7_NoSignal_NeverOpenedBefore() {
+        open(madeUp: false)
+        picture("18 first open with no signal")
+    }
+
+    private func open(madeUp: Bool) {
+        if madeUp { app.launchEnvironment["KHG_MADE_UP"] = "1" }
         app.launch()
-        XCTAssert(words("app://eachie.ai/").waitForExistence(timeout: 60), "no page with no signal on a first open")
-        picture("9 no signal")
+        XCTAssert(words("working on?").waitForExistence(timeout: 60), "the page never came")
+        sleep(2)
     }
+    private func type(_ question: String) {
+        let box = app.webViews.textViews.firstMatch
+        XCTAssert(box.waitForExistence(timeout: 10), "nowhere to type")
+        tap(box)
+        box.typeText(question)
+    }
+    private func button(_ name: String) -> XCUIElement { app.webViews.buttons[name].firstMatch }
     private func words(_ some: String) -> XCUIElement { app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", some)).firstMatch }
+    /// By where it is on the screen: a page's own button can have something of the page's over it.
+    private func tap(_ one: XCUIElement) {
+        XCTAssert(one.waitForExistence(timeout: 10), "not there to tap: \(one)")
+        one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
     private func picture(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name; shot.lifetime = .keepAlways
