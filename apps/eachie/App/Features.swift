@@ -8,7 +8,7 @@ import UIKit
 ///     {settings: true}                  this app's page in Settings, where the microphone is turned back on
 enum AppFeatures {
     #if DEBUG
-    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage(), MadeUp()]
+    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage(), MadeUp(), Watching()]
     #else
     @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage()]
     #endif
