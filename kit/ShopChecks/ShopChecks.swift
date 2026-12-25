@@ -16,6 +16,10 @@ import XCTest
         apple.resetToDefaultState()
         apple.clearTransactions()
         apple.disableDialogs = true
+        // Clearing takes Apple's store a moment, and what the check before this one bought would count here as a tip that's on.
+        for _ in 0..<100 { if apple.allTransactions().isEmpty, await AppleTill().monthly() == nil { break }; try await Task.sleep(for: .milliseconds(100)) }
+        let left = await AppleTill().monthly()
+        XCTAssertNil(left, "the store never emptied")
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/shop.json")
         shop = try XCTUnwrap(Shop(products: Data(contentsOf: XCTUnwrap(mine.url(forResource: "products", withExtension: "json"))), till: AppleTill(), file: file))
         said = []
@@ -65,7 +69,7 @@ import XCTest
         apple.askToBuyEnabled = true
         await expect("buy", small, "waiting")
         XCTAssertNil(on)
-        try apple.approveAskToBuyTransaction(identifier: XCTUnwrap(apple.allTransactions().last).identifier)
+        try apple.approveAskToBuyTransaction(identifier: XCTUnwrap(apple.allTransactions().first { $0.pendingAskToBuyConfirmation }).identifier)
         await until("the parent's yes never came") { self.on != nil }
     }
 
