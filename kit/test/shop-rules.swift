@@ -124,6 +124,12 @@ func at(_ date: Date) -> Double { date.timeIntervalSince1970 * 1000 }
         check("change or stop: Apple's sheet, and what they did there shows when it closes", await managing.value == "managed" && m.on?["renews"] as? Bool == false && m.apple.sheets == ["small", "manage"])
         await m.ask("manage"); await m.ask("manage")
         check("a page that keeps opening it is stopped", await m.ask("manage") == "refused wait" && m.apple.sheets.count == 4)
+        // The next month comes, and they stop it while Apple is still answering about that. The older answer lands first.
+        let s = Phone("stop-meanwhile"); await s.ask("look"); await s.ask("buy", "small"); s.apple.time += 30 * day; s.apple.slow = true
+        await s.apple.elsewhere("small"); await s.apple.sheetIsUp(); s.apple.slow = true
+        let stopping = Task { await s.apple.change(renews: false) }; await s.apple.sheetIsUp(2)
+        s.apple.letGo(); await s.settle(); s.apple.letGo(); await stopping.value; await s.settle()
+        check("stopped while Apple was answering about something else: the page hears it's stopped", s.on?["renews"] as? Bool == false, "\(s.news)")
         // Moving up: the bigger one starts at once, and Apple marks the smaller month as moved up from.
         m.apple.time += 61; m.apple.renews = true; m.apple.made[0].until = nil; await m.apple.elsewhere("big"); await m.apple.again(0); await m.settle()
         check("they move up: the bigger one is on, and the month they moved up from doesn't come back", m.on?["id"] as? String == "big" && m.on?["renews"] as? Bool == true)

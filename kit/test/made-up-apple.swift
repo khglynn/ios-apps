@@ -25,7 +25,7 @@ import Foundation
     var sheets: [String] = []
     /// What Shop had done by the time each sale was finished.
     var atFinish: [Bool] = [], honoured: (String) -> Bool = { _ in true }
-    private var hears: ((Sale) async -> Void)?, watches: (() async -> Void)?, held: CheckedContinuation<Void, Never>?
+    private var hears: ((Sale) async -> Void)?, watches: (() async -> Void)?, held: [CheckedContinuation<Void, Never>] = []
 
     init(_ shelf: Shelf) { self.shelf = shelf }
 
@@ -41,14 +41,14 @@ import Foundation
         case .wait: return .waiting
         case .unsure: return .unsure
         case .throwing(let trouble): throw trouble
-        case .hold: await withCheckedContinuation { held = $0 }; return .closed
+        case .hold: await withCheckedContinuation { held.append($0) }; return .closed
         }
     }
     /// Apple takes its time over what's on, and the answer is from when it was asked.
     var slow = false
     func monthly() async -> Monthly? {
         let answer = list
-        if slow { slow = false; await withCheckedContinuation { held = $0 } }
+        if slow { slow = false; await withCheckedContinuation { held.append($0) } }
         return answer
     }
     private var list: Monthly? {
@@ -67,7 +67,7 @@ import Foundation
     }
     func manage() async throws {
         sheets.append("manage")
-        if case .hold? = next.first { next.removeFirst(); await withCheckedContinuation { held = $0 } }
+        if case .hold? = next.first { next.removeFirst(); await withCheckedContinuation { held.append($0) } }
     }
     func listen(_ heard: @escaping @MainActor (Sale) async -> Void) async {
         hears = heard
@@ -76,9 +76,9 @@ import Foundation
     }
     func watch(_ changed: @escaping @MainActor () async -> Void) async { watches = changed }
 
-    /// A sheet left up (`hold`): wait for it, and then the person closes it.
-    func sheetIsUp() async { while held == nil { await Task.yield() } }
-    func letGo() { held?.resume(); held = nil }
+    /// A sheet left up (`hold`), or an answer that's taking its time (`slow`): wait for it, and then let the first one go.
+    func sheetIsUp(_ many: Int = 1) async { while held.count < many { await Task.yield() } }
+    func letGo() { held.removeFirst().resume() }
     /// A sale made somewhere else.
     @discardableResult func elsewhere(_ id: String) async -> Int { let at = make(id); await hears?(sale(at)); return at }
     func again(_ at: Int) async { await hears?(sale(at)) }

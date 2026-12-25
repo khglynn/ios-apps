@@ -206,7 +206,8 @@ import Foundation
         let listed = await till.monthly().flatMap { sells($0.item) ? $0 : nil }
         var over = false
         if listed == nil, let kept { over = await till.latest(kept.item)?.takenBack == true || kept.until <= now() }
-        guard changes == before else { return }            // a sale came in while Apple was answering, and it's newer
+        // Something changed while Apple was answering, so this answer may be the older one.
+        guard changes == before else { return await count() }
         if let listed { if kept != listed { kept = listed; save() } } else if over { kept = nil; save() }
     }
 
