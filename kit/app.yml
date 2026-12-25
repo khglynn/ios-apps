@@ -34,6 +34,13 @@ targetTemplates:
           UISceneConfigurations:
             UIWindowSceneSessionRoleApplication:
               - { UISceneConfigurationName: Default, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate }
+  # What it sells, against Apple's own test store in the Simulator (kit/SHOP.md). An app adds its products.json and Products.storekit.
+  ShopChecks:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ShopChecks, Shell/Shop.swift, Shell/AppleTill.swift]
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: YES }
   # The app opened and used in the Simulator (kit/bin/simulator).
   Checks:
     type: bundle.ui-testing

@@ -8,7 +8,7 @@ targets:
     sources: [App, { path: site, type: folder }]
     settings:
       base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.voting }
-    scheme: { testTargets: [Checks] }
+    scheme: { testTargets: [Checks, ShopChecks] }
     info:
       path: Generated/App-Info.plist
       properties:
@@ -25,4 +25,8 @@ targets:
   Checks:
     templates: [Checks]
     sources: [Checks]
+    dependencies: [{ target: Voting }]
+  ShopChecks:
+    templates: [ShopChecks]
+    sources: [App/products.json, store/Products.storekit]
     dependencies: [{ target: Voting }]

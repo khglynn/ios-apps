@@ -5,7 +5,10 @@ import UIKit
 /// This half only runs on a phone or in the Simulator (kit/ShopChecks).
 @MainActor final class AppleTill: Till {
     private var products: [String: Product] = [:]
-    private var scene: UIWindowScene? { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState != .background } }
+    private var scene: UIWindowScene? {
+        let all = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return all.first { $0.activationState == .foregroundActive } ?? all.first { $0.activationState == .foregroundInactive }
+    }
 
     var open: Bool { AppStore.canMakePayments }
 
@@ -14,18 +17,14 @@ import UIKit
         do {
             for one in try await Product.products(for: ids) {
                 products[one.id] = one
-                tags[one.id] = Tag(name: one.displayName, price: one.displayPrice, kind: Self.kind(one))
+                tags[one.id] = Tag(name: one.displayName, price: one.displayPrice, monthly: Self.monthly(one))
             }
         } catch { throw Self.trouble(error) }
         return tags
     }
-    private static func kind(_ one: Product) -> Shop.Item.Kind? {
-        switch one.type {
-        case .consumable: return .tip
-        case .nonConsumable: return .forever
-        case .autoRenewable: if let every = one.subscription?.subscriptionPeriod, every.unit == .month, every.value == 1 { return .monthly }; return nil
-        default: return nil
-        }
+    private static func monthly(_ one: Product) -> Bool {
+        guard one.type == .autoRenewable, let every = one.subscription?.subscriptionPeriod else { return false }
+        return every.unit == .month && every.value == 1
     }
 
     func sell(_ id: String) async throws -> Sold {
@@ -53,15 +52,10 @@ import UIKit
         } catch { throw Self.trouble(error) }
     }
 
-    func owned() async -> [Sale] {
-        var all: [Sale] = []
-        for await signed in Transaction.currentEntitlements where (try? signed.payloadValue)?.productType == .nonConsumable { all += [Self.sale(signed)].compactMap { $0 } }
-        return all
-    }
     func monthly() async -> Monthly? {
         var on: Monthly?
         for await signed in Transaction.currentEntitlements {
-            guard case .verified(let one) = signed, one.productType == .autoRenewable, let paid = one.expirationDate else { continue }
+            guard case .verified(let one) = signed, one.productType == .autoRenewable, one.revocationDate == nil, !one.isUpgraded, let paid = one.expirationDate else { continue }
             var mine = Monthly(item: one.productID, since: one.originalPurchaseDate, until: paid)
             if case .verified(let next)? = await one.subscriptionStatus?.renewalInfo {
                 mine.renews = next.willAutoRenew
@@ -90,9 +84,8 @@ import UIKit
     /// Nil when Apple's signature doesn't check out. That sale is left unfinished, so Apple hands it over again.
     private static func sale(_ signed: VerificationResult<Transaction>) -> Sale? {
         guard case .verified(let one) = signed else { return nil }
-        // A month they moved up from is over the moment the bigger one starts, whatever day it was paid up to.
         return Sale(number: String(one.id), item: one.productID, takenBack: one.revocationDate != nil, since: one.originalPurchaseDate,
-                    until: one.isUpgraded ? one.purchaseDate : one.expirationDate) { await one.finish() }
+                    until: one.isUpgraded ? nil : one.expirationDate) { await one.finish() }
     }
 
     private static func trouble(_ error: Error) -> TillTrouble {

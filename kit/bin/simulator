@@ -49,6 +49,12 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
 done
 bring_back
 
+if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
+  echo "== what it sells, against Apple's own test store"
+  if build test-without-building -only-testing:ShopChecks > "$OUT/shop.log" 2>&1; then echo "   passed"
+  else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/shop.log" | sort -u | head -20 || true; fi
+fi
+
 if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
   echo "== does it keep up with its site?"
   "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app" || FAILED=1

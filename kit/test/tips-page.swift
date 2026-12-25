@@ -27,7 +27,7 @@ final class Pages: NSObject, WKURLSchemeHandler {
 }
 
 @MainActor final class Screen {
-    let web: WKWebView, window: NSWindow, apple = MadeUpApple(["small": ("$1.11", .monthly), "medium": ("$2.22", .monthly), "large": ("9,99 €", .monthly)])
+    let web: WKWebView, window: NSWindow, apple = MadeUpApple(["small": ("$1.11", true), "medium": ("$2.22", true), "large": ("9,99 €", true)])
     private var door: ShopDoor?
     static let list = #"{"sheet":{"button":"Leave a monthly tip","title":"Buy Kevin a coffee","words":"I’m Kevin. I make this on my own time, and it’s free for everyone.","line":"Thank you for keeping the coffee on.","privacy":"https://site.test/privacy"},"products":[{"id":"small","kind":"monthly","name":"Small monthly tip"},{"id":"medium","kind":"monthly","name":"Medium monthly tip"},{"id":"large","kind":"monthly","name":"Large monthly tip"}]}"#
 
@@ -162,7 +162,7 @@ final class Pages: NSObject, WKURLSchemeHandler {
 
     @MainActor static func hostile() async {
         let rude = Screen.list.replacingOccurrences(of: "Buy Kevin a coffee", with: "<img src=x onerror='window.got=1'>").replacingOccurrences(of: "I’m Kevin.", with: "<script>window.got=1</script>")
-        let s = Screen(list: rude); s.apple.shelf = ["small": ("<b onclick=1>$1</b>", .monthly)]; await s.open("app://site.test/framed")
+        let s = Screen(list: rude); s.apple.shelf = ["small": ("<b onclick=1>$1</b>", true)]; await s.open("app://site.test/framed")
         _ = await s.openSheet(); try? await Task.sleep(for: .milliseconds(200))
         check("names, prices and words are only ever words", await s.run("return !window.got && !document.querySelector('.tip-sheet img, .tip-sheet b, .tip-sheet script') && document.querySelector('.tip-price').textContent.startsWith('<b')") as? Bool == true)
         let frames = await s.run("let sent = 0; for (const f of document.querySelectorAll('iframe')) { try { f.contentWindow.webkit.messageHandlers.kevinhg.postMessage({ shop: { do: 'buy', id: 'small', ask: 1 } }); sent++ } catch {} } await new Promise((r) => setTimeout(r, 300)); return sent") as? Int
