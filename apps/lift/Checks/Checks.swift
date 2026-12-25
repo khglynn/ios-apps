@@ -5,7 +5,7 @@ import XCTest
 final class Checks: XCTestCase {
     private let app = XCUIApplication(), phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     override func setUp() { continueAfterFailure = false }
-    override func tearDown() { if testRun?.hasSucceeded == false { picture("failed, \(name.filter(\.isLetter))") } }
+    override func tearDown() { if testRun?.totalFailureCount ?? 0 > 0 { picture("failed, \(name.filter(\.isLetter))") } }
 
     func test1_ASetAndItsRest() {
         app.launch()
