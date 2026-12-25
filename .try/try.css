@@ -1,0 +1,3 @@
+:root { --tip-ground: #0b1d43; --tip-ink: #eef3ff; --tip-accent: #8fb2f5; --tip-on-accent: #06142a; --tip-round: 16px }
+body { background: #06142a; color: #eef3ff; font: 19px system-ui; padding: calc(env(safe-area-inset-top) + 16px) 20px }
+button { display: block; font: inherit; margin: 14px 0; padding: 14px 20px }
