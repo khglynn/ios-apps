@@ -14,6 +14,7 @@ targets:
       path: Generated/App-Info.plist
       properties:
         CFBundleDisplayName: Eachie
+        UILaunchScreen: { UIColorName: Ground, UIImageName: Opening }      # and the app keeps it up until the page has painted
         KHGSite: https://eachie.ai/iphone
         KHGCarries: true
         KHGShell: 1                                      # what the page's own list asks for (scripts/iphone-release.mjs there)

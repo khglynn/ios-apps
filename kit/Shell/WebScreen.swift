@@ -31,6 +31,9 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
     private let signIn = SignIn()
     private let network = NWPathMonitor()
     private var trouble: UIViewController?
+    /// The launch screen's picture, kept up until the page has painted: a web view takes a moment to start, and is blank till then.
+    /// For an app with a picture named Opening, whose page says {ready: true}.
+    private var cover: UIView?
     private var opened = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .default }     // light on dark, dark on light
@@ -39,6 +42,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
         super.viewDidLoad()
         view.backgroundColor = .ground
         fill(with: web)
+        if let picture = UIImage(named: "Opening") { coverUp(with: picture) }
         Page.web = web
         AppFeatures.all.forEach { $0.opened(web) }
         carried?.opened(web)
@@ -111,6 +115,24 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
         trouble.didMove(toParent: self)
     }
 
+    private func coverUp(with picture: UIImage) {
+        let cover = UIImageView(image: picture)
+        cover.contentMode = .center
+        cover.backgroundColor = .ground
+        cover.isAccessibilityElement = true
+        cover.accessibilityIdentifier = "opening"
+        cover.accessibilityLabel = App.name
+        fill(with: cover)
+        self.cover = cover
+        // A page that never says so is shown as it is.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.uncover() }
+    }
+    private func uncover() {
+        guard let cover else { return }
+        self.cover = nil
+        UIView.animate(withDuration: 0.2, animations: { cover.alpha = 0 }, completion: { _ in cover.removeFromSuperview() })
+    }
+
     private func fill(with one: UIView) {
         one.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(one)
@@ -126,7 +148,11 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
         App.shop?.userContentController(controller, didReceive: message)       // it checks who's asking for itself
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == App.site.host(), let said = message.body as? [String: Any] else { return }
         if said["buzz"] != nil { Buzz.now() }
-        if said["ready"] != nil { carried?.painted() }
+        if said["ready"] != nil {
+            carried?.painted()
+            // A page says it's ready a moment before it can be seen. A picture of it can't be taken until it can.
+            if cover != nil { web.takeSnapshot(with: nil) { [weak self] _, _ in self?.uncover() } }
+        }
         if let title = said["print"] as? String { print(title) }
         AppFeatures.all.forEach { $0.hear(said) }
     }
