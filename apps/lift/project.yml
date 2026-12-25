@@ -1,49 +1,38 @@
-# Lift: https://lift.kevinhg.com, from khglynn/wkt (site/). What it does that the site can't is the rest clock.
+# Lift: https://lift.kevinhg.com, from khglynn/wkt (site/). What it does that the site can't is ring when a rest is over.
+#
+# Connecting Hevy isn't in the app: Hevy hasn't approved Lift yet, and the site leaves it out in here (site/public/app.js). When it comes
+# back it needs KHGSignIn (https://hevy.com/oauth/authorize), KHGSignInReturn (/hevy/back) and the associated domains applinks: and
+# webcredentials:lift.kevinhg.com. Without it the app must not claim that address, or a sign-in begun in Safari would end up in here.
 name: Lift
 include: [../../kit/app.yml]
 targets:
   Lift:
     templates: [App]
-    sources: [App, Shared]
-    dependencies: [{ target: RestClock }]
+    sources: [App]
     settings:
       base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.lift }
-    scheme: { testTargets: [Checks] }
+    scheme: { testTargets: [Checks, ShopChecks] }
     info:
       path: Generated/App-Info.plist
       properties:
         CFBundleDisplayName: Lift
         KHGSite: https://lift.kevinhg.com/
-        KHGSignIn: https://hevy.com/oauth/authorize
-        KHGSignInReturn: /hevy/back
         KHGFace: BarlowCondensed-BlackItalic
         KHGNoSignal: Lift needs it once, the first time. After that it opens anywhere, and your sets are saved on this phone.
         WKAppBoundDomains: [lift.kevinhg.com]
-        UIAppFonts: [BarlowCondensed-BlackItalic.ttf, Barlow-SemiBold.ttf]
-        NSSupportsLiveActivities: true
+        UIAppFonts: [BarlowCondensed-BlackItalic.ttf]
         NSCameraUsageDescription: Take a photo of a workout, and Lift makes it one you can train.
         NSLocationWhenInUseUsageDescription: Shows the gyms near you on the map. Where you are stays on this phone.
         NSPhotoLibraryAddUsageDescription: Saves the poster of a workout you finished to your photos.
     entitlements:
       path: Generated/App.entitlements
       properties:
-        com.apple.developer.associated-domains: [applinks:lift.kevinhg.com, webcredentials:lift.kevinhg.com]
         com.apple.developer.usernotifications.time-sensitive: true
-  RestClock:
-    type: app-extension
-    platform: iOS
-    sources: [RestClock, Shared]
-    settings:
-      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.lift.restclock }
-    info:
-      path: Generated/RestClock-Info.plist
-      properties:
-        CFBundleDisplayName: Lift
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
-        UIAppFonts: [BarlowCondensed-BlackItalic.ttf, Barlow-SemiBold.ttf]
   Checks:
     templates: [Checks]
     sources: [Checks]
+    dependencies: [{ target: Lift }]
+  ShopChecks:
+    templates: [ShopChecks]
+    sources: [App/products.json, store/Products.storekit]
     dependencies: [{ target: Lift }]

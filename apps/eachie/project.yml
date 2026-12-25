@@ -1,0 +1,31 @@
+# Eachie: https://eachie.ai, from khglynn/eachie. The app is one page of hers (iphone/ there), carried inside it: a question goes to
+# eight models and comes back as one answer that says who agrees. It can't open the live site, whose sign-in service sends a first
+# visit to its own address and back. What the page can't do is App/: hear a question, share an answer, keep the phone awake.
+name: Eachie
+include: [../../kit/app.yml]
+targets:
+  Eachie:
+    templates: [App]
+    sources: [App, { path: site, type: folder }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.eachie }
+    scheme: { testTargets: [Checks, ShopChecks] }
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Eachie
+        UILaunchScreen: { UIColorName: Ground, UIImageName: Opening }      # and the app keeps it up until the page has painted
+        KHGSite: https://eachie.ai/iphone
+        KHGCarries: true
+        KHGShell: 1                                      # what the page's own list asks for (scripts/iphone-release.mjs there)
+        KHGNoSignal: Close the app and open it again.    # its page is in the app, so this shows only if it won't load
+        NSMicrophoneUsageDescription: Ask a question out loud and Eachie writes it down for you.
+        NSSpeechRecognitionUsageDescription: Turns what you say into a question you can read before you send it.
+  Checks:
+    templates: [Checks]
+    sources: [Checks, { path: store/Products.storekit, buildPhase: resources }]     # Xcode's test store, for the monthly tip
+    dependencies: [{ target: Eachie }]
+  ShopChecks:
+    templates: [ShopChecks]
+    sources: [App/products.json, store/Products.storekit]
+    dependencies: [{ target: Eachie }]

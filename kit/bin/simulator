@@ -4,7 +4,11 @@
 # is written for GitHub's: it puts a line in /etc/hosts to cut the site off, and takes it out again.
 #
 # The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
-# NeverOpened on a phone that hasn't had the app.
+# NeverOpened on a phone that hasn't had the app. Those with Store in the name, and kit/ShopChecks, use Xcode's test store
+# (SKTestSession), which answers a run like this one on iOS 26.2 and not on 26.4 or 26.5, where every call fails with
+# SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4, and so does OutLoud: speech recognition
+# is said not to start on those either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up
+# site at the site's own address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
@@ -16,39 +20,91 @@ HOST="$(/usr/libexec/PlistBuddy -c "Print :KHGSite" "$ROOT/apps/$NAME/Generated/
 
 echo "== $(xcodebuild -version | tr '\n' ' ')"
 # The newest iOS's plain iPhone, which has a Dynamic Island.
-UDID="$(xcrun simctl list devices available -j | python3 -c '
+phone() { xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
+under = tuple(map(int, sys.argv[1].split("."))) if sys.argv[1:] else (999, 0)
 found = [(tuple(map(int, re.findall(r"iOS-(\d+)-(\d+)", os)[0])), d) for os, ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
-newest = max(v for v, _ in found)
+newest = max(v for v, _ in found if v < under)
 one = min((d for v, d in found if v == newest), key=lambda d: (len(d["name"]), d["name"]))
-print(one["name"], newest, file=sys.stderr); print(one["udid"])')"
+print(one["name"], newest, file=sys.stderr); print(one["udid"])' "$@"; }
+MAIN="$(phone)" UDID="$MAIN"
+use() {  # one Simulator at a time: a GitHub Mac is small
+  [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
+  UDID="$1"
+  xcrun simctl boot "$UDID" 2> /dev/null || true
+  xcrun simctl bootstatus "$UDID" -b > /dev/null
+}
 
 echo "== build"
 build() { xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
 build build-for-testing > "$OUT/build.log" 2>&1 || { grep "error:" "$OUT/build.log" | sort -u | head -40; echo "the build failed: $OUT/build.log"; exit 1; }
 grep "\.swift:.*warning:" "$OUT/build.log" | sort -u | head -20 || true
 ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app/Info.plist")"
-xcrun simctl boot "$UDID" 2> /dev/null || true
-xcrun simctl bootstatus "$UDID" -b > /dev/null
+use "$MAIN"
 
 AWAY=""
 fresh_names() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; }
-take_away() { printf '127.0.0.1 %s\n::1 %s\n' "$HOST" "$HOST" | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; }
-bring_back() { [ -z "$AWAY" ] || { sudo sed -i '' "/ $HOST\$/d" /etc/hosts; AWAY=""; fresh_names; }; }
+take_away() { AWAY=1; for host in "${@:-$HOST}"; do printf '127.0.0.1 %s # kit\n::1 %s # kit\n' "$host" "$host"; done | sudo tee -a /etc/hosts > /dev/null; fresh_names; }
+is_away() {  # or a NoSignal test would pass with the site right there
+  for _ in 1 2 3 4 5; do  # 7 is refused, by this machine. A slow answer or a bad certificate is still an answer.
+    local said=0; curl -s -m 5 -o /dev/null "https://$HOST/" || said=$?
+    [ "$said" != 7 ] || return 0
+    sleep 2
+  done
+  echo "$HOST can still be reached, so a check with no signal would prove nothing"; exit 1
+}
+bring_back() {
+  [ -z "$MADE_UP" ] || { sudo pkill -f "$ROOT/apps/$NAME/made-up/site.py" || true; sudo rm -rf "$WORK/made-up"; MADE_UP=""; }
+  [ -z "$AWAY" ] || { sudo sed -i '' '/ # kit$/d' /etc/hosts; AWAY=""; fresh_names; }
+}
+MADE_UP=""
+make_up() {
+  bring_back
+  MADE_UP=1
+  sudo python3 "$ROOT/apps/$NAME/made-up/site.py" "$WORK/made-up" >> "$OUT/made-up site.log" 2>&1 &
+  for _ in $(seq 60); do [ -f "$WORK/made-up/hosts" ] && break; sleep 1; done
+  xcrun simctl keychain "$UDID" add-root-cert "$WORK/made-up/ca.pem"
+  take_away $(cat "$WORK/made-up/hosts")
+}
 trap bring_back EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitHub: the line above still has to run
 
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
-  case "$one" in *NoSignal*) [ -n "$AWAY" ] || take_away ;; *) bring_back ;; esac
-  case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
-  echo "== $one"
-  if build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$one.xcresult" > "$OUT/$one.log" 2>&1; then echo "   passed"
-  else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/$one.log" | sort -u | head -10 || true; fi
-  xcrun xcresulttool export attachments --path "$WORK/$one.xcresult" --output-path "$WORK/$one" > /dev/null 2>&1 || true
-  python3 "$ROOT/kit/bin/pictures.py" "$WORK/$one" "$OUT" || true
+  case "$one" in
+    *MadeUp*) [ -n "$MADE_UP" ] || make_up ;;
+    *NoSignal*) [ -z "$MADE_UP" ] || bring_back; [ -n "$AWAY" ] || { take_away; is_away; } ;;
+    *) bring_back ;;
+  esac
+  case "$one" in *Store*|*OutLoud*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
+  # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
+  for go in first second; do
+    echo "== $one, $go go"
+    # Before each go: a second go on a phone that opened it in the first would prove nothing.
+    case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
+    PASSED=1
+    build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
+    if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
+    xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
+    python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
+    [ -z "$PASSED" ] || break
+  done
+  [ -n "$PASSED" ] || FAILED=1
 done
 bring_back
 
+if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
+  echo "== what it sells, against Apple's own test store"
+  use "$(phone 26.4)"
+  # Three times over: a check that leans on what the one before it left behind passes once by luck.
+  shop() { build test-without-building -only-testing:ShopChecks -test-iterations 3 > "$OUT/$1" 2>&1; }
+  # Now and then Xcode's test store signs with a certificate of its own that has run out, and the app is right to refuse the sale.
+  if shop shop.log || { grep -q "“StoreKit Testing in Xcode” certificate is expired" "$OUT/shop.log" && echo "   Xcode's own test certificate had run out, so once more" && mv "$OUT/shop.log" "$OUT/shop, first go.log" && shop shop.log; }; then
+    echo "   passed"; grep "the next look had it right" "$OUT/shop.log" | cut -c1-600 || true
+  else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/shop.log" | sort -u | head -20 || true; fi
+fi
+
+use "$MAIN"
 if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
   echo "== does it keep up with its site?"
   "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app" || FAILED=1

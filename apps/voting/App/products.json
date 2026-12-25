@@ -1,0 +1,33 @@
+{
+  "sheet": {
+    "button": "Leave a monthly tip",
+    "title": "Buy Kevin a coffee",
+    "words": "I’m Kevin. I make this guide on my own time, and it’s free for everyone. This is a tip for one person’s time. It isn’t a political donation, it isn’t passed on to any candidate, party or campaign, and it isn’t tax-deductible. It changes nothing in the guide.",
+    "line": "Thank you for the coffee.",
+    "privacy": "https://vote.kevinhg.com/privacy"
+  },
+  "group": "Monthly tip",
+  "products": [
+    {
+      "id": "com.kevinhg.voting.tip.monthly.small",
+      "kind": "monthly",
+      "name": "Small monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 3
+    },
+    {
+      "id": "com.kevinhg.voting.tip.monthly.medium",
+      "kind": "monthly",
+      "name": "Medium monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 2
+    },
+    {
+      "id": "com.kevinhg.voting.tip.monthly.large",
+      "kind": "monthly",
+      "name": "Large monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 1
+    }
+  ]
+}

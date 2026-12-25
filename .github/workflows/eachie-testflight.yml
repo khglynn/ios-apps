@@ -1,0 +1,17 @@
+# Eachie to TestFlight, whenever a merge changes the app. A change to her page (iphone/ in khglynn/eachie) needs no build: the app
+# carries the page and fetches what changed (kit/Shell/SiteStore.swift). Each build here takes that day's page with it.
+name: Eachie to TestFlight
+on:
+  push:
+    branches: [main]
+    paths: ["kit/**", "apps/eachie/**", "!kit/**/*.md", "!kit/test/**", "!kit/ShopChecks/**", "!kit/bin/simulator", "!kit/bin/pictures.py", "!apps/eachie/Checks/**", "!apps/eachie/store/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight-eachie
+jobs:
+  send:
+    uses: ./.github/workflows/testflight.yml
+    with: { app: eachie }
+    secrets: inherit

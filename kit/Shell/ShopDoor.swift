@@ -1,17 +1,18 @@
 import WebKit
 
-/// The door between a page and the app's shop (Shop.swift). The page posts `{shop: {...}}` to `kevinhg` and hears back in the window
-/// event `kevinhg:shop`. Only the site's own page, in the main frame, is listened to or told anything.
+/// The door between a page and the app's shop (Shop.swift). It puts tips.js in the page, which posts `{shop: {...}}` to `kevinhg` and
+/// hears back in the window event `kevinhg:shop`. Only the site's own page, in the main frame, is listened to or told anything.
 ///
 /// It's a message handler of its own, so an app that isn't on this kit can put it on its web view (SHOP.md, "Festival").
 @MainActor final class ShopDoor: NSObject, WKScriptMessageHandler {
-    private let shop: Shop, home: URL
+    private let shop: Shop, home: URL, script: String
     private weak var web: WKWebView?
 
-    /// `home`: where the app's page is, `https://…`, `app://…` or `capacitor://…`.
-    init(_ shop: Shop, home: URL) {
+    /// `home`: where the app's page is, `https://…`, `app://…` or `capacitor://…`. `script`: tips.js.
+    init(_ shop: Shop, home: URL, script: String) {
         self.shop = shop
         self.home = home
+        self.script = script
         super.init()
         shop.say = { [weak self] in self?.tell($0) }
     }
@@ -19,12 +20,15 @@ import WebKit
     convenience init?(till: Till, home: URL) {
         let kept = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         guard let list = Bundle.main.url(forResource: "products", withExtension: "json"), let products = try? Data(contentsOf: list),
+              let tips = Bundle.main.url(forResource: "tips", withExtension: "js"), let script = try? String(contentsOf: tips, encoding: .utf8),
               let shop = Shop(products: products, till: till, file: kept.appendingPathComponent("shop.json")) else { return nil }
-        self.init(shop, home: home)
+        self.init(shop, home: home, script: script)
     }
 
     /// Call it as the app launches.
     func start() { shop.start() }
+    /// Call it before the first page opens.
+    func dress(_ pages: WKUserContentController) { pages.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         let from = message.frameInfo.securityOrigin

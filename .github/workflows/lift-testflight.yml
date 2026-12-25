@@ -3,7 +3,7 @@ name: Lift to TestFlight
 on:
   push:
     branches: [main]
-    paths: ["kit/**", "apps/lift/**"]
+    paths: ["kit/**", "apps/lift/**", "!kit/**/*.md", "!kit/test/**", "!kit/ShopChecks/**", "!kit/bin/simulator", "!kit/bin/pictures.py", "!apps/lift/Checks/**"]
   workflow_dispatch:
 permissions:
   contents: read

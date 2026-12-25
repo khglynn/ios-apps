@@ -65,6 +65,7 @@ import WebKit
             let content = web.configuration.userContentController
             content.removeAllUserScripts()
             content.addUserScript(WKUserScript(source: Keepsake.script() + copyScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            App.shop?.dress(content)                        // it went with the rest
             web.load(URLRequest(url: App.home))
         }
         left = nil
@@ -79,8 +80,9 @@ import WebKit
     }
     /// One file from the live site, whole or not at all.
     private static let fetch: (URL) async throws -> Data = { url in
-        // The page itself by its real address: a host can answer /index.html with a redirect to it (Vercel does).
-        let url = url.lastPathComponent == "index.html" ? url.deletingLastPathComponent() : url
+        // The page itself by its real address: a host can answer /index.html with a redirect to / (Vercel does). For a site in a
+        // folder of its address it's the folder that redirects.
+        let url = url.path() == "/index.html" ? url.deletingLastPathComponent() : url
         var r = URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 30)
         r.httpShouldHandleCookies = false
         let (data, answer) = try await URLSession.shared.data(for: r)

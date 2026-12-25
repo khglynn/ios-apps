@@ -1,0 +1,7 @@
+#!/bin/bash
+# How Eachie puts a spoken question together (apps/eachie/App/Spoken.swift), on any Mac: only Apple's command line tools, not Xcode.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+out="$(mktemp -d)"
+swiftc -parse-as-library -o "$out/spoken" "$here/../../apps/eachie/App/Spoken.swift" "$here/spoken-rules.swift"
+"$out/spoken"
