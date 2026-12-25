@@ -43,9 +43,14 @@ final class Checks: XCTestCase {
 
     func test2_PutAwayAndComeBack() {
         open(madeUp: true)
+        let saidYes = words("Lately").exists
         type("Do houseplants clean the air?")
         tap(button("Ask"))
-        XCTAssert(words("Asking all eight").waitForExistence(timeout: 15) || words("in").exists, "it asked for a yes twice")
+        if words("Before you ask").waitForExistence(timeout: 5) {
+            XCTAssertFalse(saidYes, "it asked for a yes twice")
+            sayYes()
+        }
+        XCTAssert(words("Your question").waitForNonExistence(timeout: 15), "the question didn't go")
         XCUIDevice.shared.press(.home)
         sleep(12)
         app.activate()
@@ -77,13 +82,17 @@ final class Checks: XCTestCase {
         open(madeUp: true)
         tap(button("Ask out loud"))
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        var asked = false
         for name in ["10 may it write it down", "11 may it listen"] {
             let yes = phone.alerts.buttons["Allow"].firstMatch
             guard yes.waitForExistence(timeout: 10) else { break }
+            asked = true
             picture(name)
             yes.tap()
             sleep(1)
         }
+        // iOS asks once. On a second go that wait was longer than it listens for, so it's asked to listen again.
+        if !asked, button("Ask out loud").exists { tap(button("Ask out loud")) }
         // The Simulator on GitHub's Macs may have no microphone. Then it says so, and typing still works.
         XCTAssert(button("Stop listening").waitForExistence(timeout: 5) || words("The microphone isn’t available").exists, "it neither listened nor said why not")
         picture("12 out loud")
@@ -148,11 +157,16 @@ final class Checks: XCTestCase {
         app.launch()
         XCTAssert(words("working on?").waitForExistence(timeout: 60), "the page never came")
         sleep(2)
+        if button("Clear").exists { tap(button("Clear")) }        // a question the check before this left half asked
     }
     private func type(_ question: String) {
         let box = app.webViews.textViews.firstMatch
         XCTAssert(box.waitForExistence(timeout: 10), "nowhere to type")
-        tap(box)
+        for go in 1...3 {
+            tap(box)
+            if app.keyboards.firstMatch.waitForExistence(timeout: 8) { break }
+            print("tap \(go) in the box brought no keyboard")
+        }
         box.typeText(question)
         // On a busy Mac the letters land one by one after this.
         let all = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", question), object: box)
