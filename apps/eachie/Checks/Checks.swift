@@ -84,7 +84,7 @@ final class Checks: XCTestCase {
         XCTAssert(words("Six to two").waitForExistence(timeout: 10), "an old answer didn't open")
     }
 
-    func test5_SettingsATipAndDeletingIt() throws {
+    func test5_SettingsAndATip() throws {
         // Xcode's own test store, in place of Apple's: the same three tips, with made-up amounts (kit/store/products.mjs).
         let store = try SKTestSession(configurationFileNamed: "Products")
         store.disableDialogs = true
@@ -96,24 +96,29 @@ final class Checks: XCTestCase {
         let sells = tip.waitForExistence(timeout: 20)
         sleep(1)
         picture("14 settings")
-        // The real eachie.ai, from inside the app.
-        tap(words("Delete everything you’ve asked"))
-        tap(button("Delete it all"))
-        XCTAssert(words("Deleted, here and on Eachie’s server").waitForExistence(timeout: 30), "the app can't reach eachie.ai")
-        sleep(1)
-        picture("15 deleted")
         XCTAssert(sells, "no tip to leave: did the test store answer?")
         tap(tip)
         XCTAssert(words("doesn’t buy more questions").waitForExistence(timeout: 10), "the tip's sheet never came")
         sleep(1)
-        picture("16 the tip")
+        picture("15 the tip")
         tap(words("Small monthly tip"))
         XCTAssert(words("Thank you").waitForExistence(timeout: 30), "a tip was left and nothing said thanks")
         sleep(2)
-        picture("17 thanks")
+        picture("16 thanks")
     }
 
-    func test6_NoSignal_NeverOpenedBefore() {
+    /// The real eachie.ai, from inside the app: what they asked has to go from the server too.
+    func test6_DeletingReachesEachie() {
+        open(madeUp: false)
+        tap(button("Settings"))
+        tap(words("Delete everything you’ve asked"))
+        tap(button("Delete it all"))
+        XCTAssert(words("Deleted, here and on Eachie’s server").waitForExistence(timeout: 30), "the app can't reach eachie.ai")
+        sleep(1)
+        picture("17 deleted")
+    }
+
+    func test7_NoSignal_NeverOpenedBefore() {
         open(madeUp: false)
         picture("18 first open with no signal")
     }
