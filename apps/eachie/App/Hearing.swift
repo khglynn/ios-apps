@@ -3,115 +3,118 @@ import Speech
 import UIKit
 
 /// A question asked out loud, written down as it's said. Apple's own speech recognition does it, on the phone where the phone can,
-/// so no recording goes to Eachie. The page hears about it in the window event `kevinhg:heard`: `{words}` as they come, `{done: true}`
-/// at the end, and `{done: true, trouble: "denied" | "none"}` when it couldn't listen.
+/// so no recording goes to Eachie. The page hears about it in the window event `kevinhg:heard`: `{words}` as they come, and one
+/// `{done: true}` for every time it asked, with `trouble: "denied"` or `"none"` when it couldn't listen.
 @MainActor final class Hearing: Feature {
-    /// This long with nothing new said, and they've finished. Longer to begin with, while they think.
-    private static let pause: Duration = .seconds(2.5), start: Duration = .seconds(8)
+    /// This long with nothing new said, and they've finished. Longer to begin with, while they think. The last words can take
+    /// `after` more to come once the microphone is off.
+    private static let pause: Duration = .seconds(2.5), start: Duration = .seconds(8), after: Duration = .seconds(1.5)
 
-    private let engine = AVAudioEngine()
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
-    private var quiet: Task<Void, Never>?
-    /// Any words yet, this time.
-    private var heard = false
-    /// Goes up each time, so the last words of one question can't land in the next.
-    private var turn = 0
+    /// One question, from the tap to its last word. Each has an engine of its own: one kept from before a call, or a change of
+    /// headphones, can hold on to a microphone that isn't there any more, and that closes the app.
+    @MainActor private final class Turn {
+        enum Stage { case asking, listening, closing }
+        var stage = Stage.asking, heard = false
+        let engine = AVAudioEngine(), request = SFSpeechAudioBufferRecognitionRequest()
+        var task: SFSpeechRecognitionTask?, quiet: Task<Void, Never>?
+    }
+    private var turn: Turn?
 
     func start() {
-        // A call, Siri or another app takes the microphone, or this one is put away: that's the end of the question.
-        for name in [AVAudioSession.interruptionNotification, UIApplication.didEnterBackgroundNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.finish() } }
+        let center = NotificationCenter.default
+        // A call, Siri or another app takes the microphone: what they've said so far is the question.
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let began = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue
+            if began { MainActor.assumeIsolated { self?.finish() } }
+        }
+        // Put away, there's no time to wait for the last words.
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if let mine = self?.turn { self?.end(mine) } }
         }
     }
     func hear(_ message: [String: Any]) {
         guard let on = message["listen"] as? Bool else { return }
-        if !on { return finish() }
-        guard request == nil else { return }
-        turn += 1
-        let mine = turn
+        guard on else { return finish() }
+        guard turn == nil else { return }
+        let mine = Turn()
+        turn = mine
         Task {
-            guard await Self.allowed() else { return tell(["done": true, "trouble": "denied"]) }
+            let allowed = await Self.allowed()
             // They may have changed their mind while iOS was asking.
-            if mine == turn { listen(mine) }
+            guard turn === mine else { return }
+            if allowed { listen(mine) } else { end(mine, trouble: "denied") }
         }
     }
 
-    private static func allowed() async -> Bool {
+    /// iOS answers these two, and hands over the sound, wherever it likes, so none of the three belongs to the main actor.
+    nonisolated private static func allowed() async -> Bool {
         let speech = await withCheckedContinuation { said in SFSpeechRecognizer.requestAuthorization { said.resume(returning: $0 == .authorized) } }
         guard speech else { return false }
         return await AVAudioApplication.requestRecordPermission()
     }
+    nonisolated private static func feed(_ request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock { { sound, _ in request.append(sound) } }
 
-    private func listen(_ mine: Int) {
-        guard let recognizer = SFSpeechRecognizer() ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else { return none() }
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        request.addsPunctuation = true
-        request.taskHint = .dictation
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+    private func listen(_ mine: Turn) {
+        guard let recognizer = SFSpeechRecognizer() ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else { return end(mine, trouble: "none") }
+        mine.request.shouldReportPartialResults = true
+        mine.request.addsPunctuation = true
+        mine.request.taskHint = .dictation
+        mine.request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
-            let format = engine.inputNode.outputFormat(forBus: 0)
-            // A phone with no microphone to give (the Simulator is one) has a format of nothing, and a tap on that crashes.
-            guard format.sampleRate > 0, format.channelCount > 0 else { return none() }
-            engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak request] sound, _ in request?.append(sound) }
-            engine.prepare()
-            try engine.start()
-        } catch { return none() }
-        self.request = request
-        heard = false
-        waitFor(Self.start, mine)
-        task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            let words = result?.bestTranscription.formattedString, over = result?.isFinal == true || error != nil
-            Task { @MainActor in
-                guard let self, mine == self.turn else { return }
-                if let words, !words.isEmpty { self.heard = true; self.tell(["words": words]); if self.request != nil { self.waitFor(Self.pause, mine) } }
-                guard over else { return }
-                // It gave up while they could still have been talking, so they're told. Silence isn't that: `finish` ends those.
-                let gaveUp = self.request != nil && !self.heard
-                self.stop()
-                self.turn += 1
-                self.tell(gaveUp ? ["done": true, "trouble": "none"] : ["done": true])
-            }
+            // A phone with no microphone to give has a format of nothing, and a tap on that closes the app.
+            let format = mine.engine.inputNode.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else { return end(mine, trouble: "none") }
+            mine.stage = .listening
+            mine.engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil, block: Self.feed(mine.request))
+            mine.engine.prepare()
+            try mine.engine.start()
+        } catch { return end(mine, trouble: "none") }
+        wait(Self.start, mine)
+        mine.task = recognizer.recognitionTask(with: mine.request) { [weak self] result, error in
+            let words = result?.bestTranscription.formattedString ?? "", over = result?.isFinal == true || error != nil
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.said(words, over, mine) } }
         }
     }
-    private func waitFor(_ time: Duration, _ mine: Int) {
-        quiet?.cancel()
-        quiet = Task { try? await Task.sleep(for: time); if !Task.isCancelled, mine == turn { finish() } }
+    private func said(_ words: String, _ over: Bool, _ mine: Turn) {
+        guard turn === mine else { return }
+        if !words.isEmpty {
+            mine.heard = true
+            tell(["words": words])
+            if mine.stage == .listening { wait(Self.pause, mine) }
+        }
+        // It gave up while they could still have been talking, so they're told why it stopped.
+        if over { end(mine, trouble: mine.stage == .listening && !mine.heard ? "none" : nil) }
+    }
+    private func wait(_ time: Duration, _ mine: Turn) {
+        mine.quiet?.cancel()
+        mine.quiet = Task { try? await Task.sleep(for: time); if !Task.isCancelled, turn === mine { finish() } }
     }
 
-    /// The microphone goes off now. The last words can take a moment more, and `done` comes after them.
+    /// They've finished. The microphone goes off now, and the end comes after the last words.
     private func finish() {
-        guard request != nil else {
-            // Not listening yet: iOS is still asking, or nothing had begun. The page is told all the same, or it waits for ever.
-            turn += 1
-            return tell(["done": true])
-        }
-        let mine = turn
-        stop()
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            guard mine == turn else { return }
-            task?.cancel()
-            turn += 1
-            tell(["done": true])
-        }
+        guard let mine = turn, mine.stage != .closing else { return }
+        guard mine.stage == .listening else { return end(mine) }
+        silence(mine)
+        mine.stage = .closing
+        Task { try? await Task.sleep(for: Self.after); end(mine) }
     }
-    private func stop() {
-        quiet?.cancel()
-        engine.stop()
-        engine.inputNode.removeTap(onBus: 0)
-        request?.endAudio()
-        request = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    private func end(_ mine: Turn, trouble: String? = nil) {
+        guard turn === mine else { return }
+        turn = nil
+        silence(mine)
+        mine.task?.cancel()
+        tell(trouble.map { ["done": true, "trouble": $0] } ?? ["done": true])
     }
-    private func none() {
-        engine.inputNode.removeTap(onBus: 0)
+    private func silence(_ mine: Turn) {
+        mine.quiet?.cancel()
+        guard mine.stage == .listening else { return }
+        mine.engine.stop()
+        mine.engine.inputNode.removeTap(onBus: 0)
+        mine.request.endAudio()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        tell(["done": true, "trouble": "none"])
     }
     private func tell(_ detail: [String: Any]) { Page.tell("kevinhg:heard", detail) }
 }

@@ -57,7 +57,7 @@ enum App {
 /// and every feature hears all of it. Each app lists its own in `AppFeatures.all`.
 @MainActor protocol Feature {
     func start()
-    /// The web view is made and no page has opened in it yet.
+    /// The web view is made and no page has opened in it yet. A script added here goes when a newer copy of a carried page comes in.
     func opened(_ web: WKWebView)
     func hear(_ message: [String: Any])
 }

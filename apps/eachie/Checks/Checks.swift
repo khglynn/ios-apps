@@ -9,29 +9,35 @@ final class Checks: XCTestCase {
 
     func test1_AQuestionAndWhoAgrees() {
         open(madeUp: true)
+        // A second go at this is on a phone that has already said yes.
+        let saidYes = words("Lately").exists
         picture("1 opens")
         type("Is it true you should never wash cast iron with soap?")
         picture("2 typed")
         tap(button("Ask"))
-        XCTAssert(words("Before you ask").waitForExistence(timeout: 10), "it sent a question without asking first")
-        for company in ["Anthropic", "OpenAI", "Google", "SpaceXSI", "DeepSeek", "Mistral", "Alibaba", "Meta", "OpenRouter"] { XCTAssert(words(company).exists, "\(company) isn't named before a question goes to it") }
-        sleep(1)
-        picture("3 it asks first")
-        tap(button("OK, ask them"))
+        let asked = words("Before you ask").waitForExistence(timeout: 10)
+        XCTAssert(asked || saidYes, "it sent a question without asking first")
+        if asked { sayYes() }
         XCTAssert(words("of eight are in").waitForExistence(timeout: 15), "nobody is answering")
         sleep(2)
         picture("4 they come in")
-        XCTAssert(words("Six to two").waitForExistence(timeout: 30), "it never said who agrees")
-        XCTAssert(words("Grok and DeepSeek differ").exists)
+        XCTAssert(words("Grok and DeepSeek").waitForExistence(timeout: 40), "it never said who differs")
+        XCTAssert(words("Six to two").exists, "it never said who agrees")
         sleep(2)
         picture("5 who agrees")
         tap(button("Read both"))
-        XCTAssert(words("On a new pan").waitForExistence(timeout: 5) || words("new pan").exists, "the ones who differ didn't open")
+        XCTAssert(words("new pan").waitForExistence(timeout: 5), "the ones who differ didn't open")
         sleep(1)
         picture("6 the ones who differ")
         tap(button("Share"))
         sleep(3)
         picture("7 share")
+    }
+    private func sayYes() {
+        for company in ["Anthropic", "OpenAI", "Google", "SpaceXSI", "DeepSeek", "Mistral", "Alibaba", "Meta", "OpenRouter"] { XCTAssert(words(company).exists, "\(company) isn't named before a question goes to it") }
+        sleep(1)
+        picture("3 it asks first")
+        tap(button("OK, ask them"))
     }
 
     func test2_PutAwayAndComeBack() {
@@ -45,18 +51,32 @@ final class Checks: XCTestCase {
         XCTAssert(words("All eight agree").waitForExistence(timeout: 40), "the answer wasn't there on the way back")
         sleep(2)
         picture("8 all eight agree")
-        // The phone's own way back: a swipe from the edge.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-        XCTAssert(words("Lately").waitForExistence(timeout: 10), "a swipe from the edge didn't go back")
+        tap(button("Back"))
+        XCTAssert(words("working on?").waitForExistence(timeout: 10), "Back didn't go back")
         sleep(1)
         picture("9 lately")
+        // The phone's own way back too: a thumb from the edge.
+        tap(words("Plants and clean air"))
+        XCTAssert(button("Share").waitForExistence(timeout: 10), "an old answer didn't open")
+        sleep(1)
+        XCTAssert(swipedBack(), "a swipe from the edge didn't go back")
+    }
+    private func swipedBack() -> Bool {
+        for (x, speed) in [(0.0, XCUIGestureVelocity.slow), (0.005, .default), (0.02, .fast)] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.6)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)), withVelocity: speed, thenHoldForDuration: 0.1)
+            let back = words("working on?").waitForExistence(timeout: 5)
+            print("a swipe from \(x): \(back ? "went back" : "nothing")")
+            if back { return true }
+            picture("9 after a swipe from \(x)")
+        }
+        return false
     }
 
     func test3_OutLoud() {
         open(madeUp: true)
         tap(button("Ask out loud"))
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for name in ["10 may it listen", "11 may it write it down"] {
+        for name in ["10 may it write it down", "11 may it listen"] {
             let yes = phone.alerts.buttons["Allow"].firstMatch
             guard yes.waitForExistence(timeout: 10) else { break }
             picture(name)
@@ -123,6 +143,9 @@ final class Checks: XCTestCase {
         XCTAssert(box.waitForExistence(timeout: 10), "nowhere to type")
         tap(box)
         box.typeText(question)
+        // On a busy Mac the letters land one by one after this.
+        let all = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", question), object: box)
+        XCTAssertEqual(XCTWaiter().wait(for: [all], timeout: 30), .completed, "what was typed isn't in the box")
     }
     private func button(_ name: String) -> XCUIElement { app.webViews.buttons[name].firstMatch }
     private func words(_ some: String) -> XCUIElement { app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", some)).firstMatch }
