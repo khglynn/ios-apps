@@ -8,6 +8,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 |---|---|---|---|
 | **Lift** (`apps/lift`) | lift.kevinhg.com, khglynn/wkt `site/` | the live site | `com.kevinhg.lift`, Apple ID 6851961466 |
 | **The Voting App** (`apps/voting`; in no workflow yet, because it builds once its site lists its files) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
+| **Gut** (`apps/gut`) | gut.kevinhg.com, khglynn/gut. Private: Kevin's own | the live site, from behind its sign-in | `com.kevinhg.gut`; not registered yet. TestFlight for him alone, so no tip and no App Store page |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.
@@ -17,6 +18,8 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 - **The live site** (Lift). The app's page is the site's own address, so sign-ins, saves and links work as they do in a browser. No signal is the site's own service worker's job, after one open with signal. Pick this when the site has sign-ins or saves tied to its address.
 - **Carrying the site** (`KHGCarries: true` in `project.yml`). The site ships inside the app, so even the very first open works with no signal. The app asks the live site for its list of files (`/app/release.json`, which the site's own build writes), fetches what changed, checks each file, and uses the new copy when someone next opens it. Pick this for a site whose pages stand alone, or one people need in a place with no signal.
 
+**A live site behind a sign-in** (`KHGDoor`). When Cloudflare Access stands in front of the whole site, its pages open in the app too, because the cookie they leave is what lets the site in. Its domain goes in `WKAppBoundDomains` as well. Only the emailed code works there: Google refuses to sign anyone in inside an app's web view, and a passkey made for the browser isn't offered to an app. So a door that stops offering the code locks the app out.
+
 ## What's here
 
 | | |
@@ -25,6 +28,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/Shell/Carried.swift`, `SiteStore.swift` | For an app that carries its site: the copy it opens, and how a newer one comes in |
 | `kit/Shell/Shop.swift`, `ShopDoor.swift`, `AppleTill.swift`, `tips.js` | The monthly tip every app can take, and the sheet for it. `kit/SHOP.md` is all about it |
 | `kit/ShopChecks/` | The tip against Apple's own test store, in the Simulator |
+| `kit/Shell/Files.swift` | A file a page offers to download, handed to the share sheet |
 | `kit/app.yml` | What every app's Xcode project has in common |
 | `kit/bin/project <app>` | Makes the Xcode project. It's never checked in |
 | `kit/bin/simulator <app>` | Opens the app in the Simulator, uses it, cuts the signal, and takes pictures |
@@ -39,6 +43,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `apps/<app>/project.yml` | That app's name, site, permissions and parts |
 | `apps/<app>/App/` | Its icon, colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
 | `apps/<app>/Checks/` | What the Simulator run does with it |
+| `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
 A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.

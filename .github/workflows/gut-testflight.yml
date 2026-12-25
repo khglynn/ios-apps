@@ -1,0 +1,14 @@
+# Gut to TestFlight, for Kevin's phone only. By hand until its record is made at Apple; then give it lift-testflight.yml's `push`
+# part, with apps/gut, and add gut to keep-fresh.yml. A change to gut.kevinhg.com needs no build: the app opens the live site.
+name: Gut to TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight-gut
+jobs:
+  send:
+    uses: ./.github/workflows/testflight.yml
+    with: { app: gut }
+    secrets: inherit
