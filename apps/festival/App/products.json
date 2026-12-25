@@ -1,0 +1,33 @@
+{
+  "sheet": {
+    "button": "Leave a monthly tip",
+    "title": "Leave a monthly tip",
+    "words": "I’m Kevin. I make this on my own time, for my friends and yours, and it’s free.",
+    "line": "Thank you for the tip.",
+    "privacy": "https://fest.kevinhg.com/privacy"
+  },
+  "group": "Monthly tip",
+  "products": [
+    {
+      "id": "com.kevinhg.festival.tip.monthly.small",
+      "kind": "monthly",
+      "name": "Small monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 3
+    },
+    {
+      "id": "com.kevinhg.festival.tip.monthly.medium",
+      "kind": "monthly",
+      "name": "Medium monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 2
+    },
+    {
+      "id": "com.kevinhg.festival.tip.monthly.large",
+      "kind": "monthly",
+      "name": "Large monthly tip",
+      "about": "A tip each month. Adds a thank-you line.",
+      "level": 1
+    }
+  ]
+}

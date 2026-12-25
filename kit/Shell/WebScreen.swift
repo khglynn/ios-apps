@@ -14,6 +14,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
         config.allowsInlineMediaPlayback = true
         config.applicationNameForUserAgent = App.userAgent
         config.userContentController.add(self, name: "kevinhg")
+        App.shop?.dress(config.userContentController)
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.allowsBackForwardNavigationGestures = true

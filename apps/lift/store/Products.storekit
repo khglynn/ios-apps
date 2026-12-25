@@ -1,0 +1,90 @@
+{
+  "identifier": "5364B92E",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "B9FD7A8F",
+      "localizations": [],
+      "name": "Monthly tip",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "1.11",
+          "familyShareable": false,
+          "internalID": "AC6C90D2",
+          "localizations": [
+            {
+              "description": "A tip each month. Adds a thank-you line.",
+              "displayName": "Small monthly tip",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kevinhg.lift.tip.monthly.small",
+          "referenceName": "Small monthly tip",
+          "groupNumber": 3,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1M",
+          "subscriptionGroupID": "B9FD7A8F",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.22",
+          "familyShareable": false,
+          "internalID": "5D1255BF",
+          "localizations": [
+            {
+              "description": "A tip each month. Adds a thank-you line.",
+              "displayName": "Medium monthly tip",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kevinhg.lift.tip.monthly.medium",
+          "referenceName": "Medium monthly tip",
+          "groupNumber": 2,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1M",
+          "subscriptionGroupID": "B9FD7A8F",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "3.33",
+          "familyShareable": false,
+          "internalID": "FDF3CCB5",
+          "localizations": [
+            {
+              "description": "A tip each month. Adds a thank-you line.",
+              "displayName": "Large monthly tip",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.kevinhg.lift.tip.monthly.large",
+          "referenceName": "Large monthly tip",
+          "groupNumber": 1,
+          "introductoryOffer": null,
+          "recurringSubscriptionPeriod": "P1M",
+          "subscriptionGroupID": "B9FD7A8F",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
