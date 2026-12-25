@@ -58,7 +58,12 @@ import XCTest
         try apple.forceRenewalOfSubscription(productIdentifier: small)
         await until("the next month never came") { (self.on?["until"] as? Double ?? 0) > first }
         XCTAssertEqual(try XCTUnwrap(on?["since"] as? Double), since, accuracy: 1000)
-        try apple.disableAutoRenewForTransaction(identifier: XCTUnwrap(apple.allTransactions().last).identifier)
+        // Apple's test store can miss this: its own list went on saying it renews (seen December 25, 2026). So it's told until it has it.
+        for _ in 0..<5 {
+            try apple.disableAutoRenewForTransaction(identifier: XCTUnwrap(apple.allTransactions().map(\.identifier).max()))
+            try await Task.sleep(for: .seconds(1))
+            if await AppleTill().monthly()?.renews == false { break }
+        }
         await until("nobody said it was stopped") { self.on?["renews"] as? Bool == false }
         try apple.expireSubscription(productIdentifier: small)
         // Shop keeps it until the day it was paid up to, on purpose. Apple's own list is what has to let go here.
@@ -130,7 +135,7 @@ import XCTest
     }
     /// What Apple's side has when something didn't come, to tell its test store having a bad day from a mistake of ours.
     private func apples() async -> String {
-        let made = apple.allTransactions().map { "\($0.productIdentifier)\($0.pendingAskToBuyConfirmation ? " (waiting)" : "")" }
+        let made = apple.allTransactions().map { "\($0.identifier) \($0.productIdentifier)\($0.pendingAskToBuyConfirmation ? " (waiting)" : "")" }
         let asked = Date.now, on = await AppleTill().monthly(), left = await AppleTill().unfinished()
         return "Apple's store has \(made), its list says \(on.map { "\($0)" } ?? "nothing is on"), \(left.count) unfinished, and saying so took \(Date.now.timeIntervalSince(asked)) s"
     }
