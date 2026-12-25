@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 
 /// What makes one of these apps itself, as its apps/<name>/project.yml says it (the KHG keys it puts in Info.plist).
 enum App {
@@ -56,9 +57,14 @@ enum App {
 /// and every feature hears all of it. Each app lists its own in `AppFeatures.all`.
 @MainActor protocol Feature {
     func start()
+    /// The web view is made and no page has opened in it yet.
+    func opened(_ web: WKWebView)
     func hear(_ message: [String: Any])
 }
-extension Feature { func start() {} }
+extension Feature {
+    func start() {}
+    func opened(_ web: WKWebView) {}
+}
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {

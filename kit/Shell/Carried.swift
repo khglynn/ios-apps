@@ -65,6 +65,7 @@ import WebKit
             let content = web.configuration.userContentController
             content.removeAllUserScripts()
             content.addUserScript(WKUserScript(source: Keepsake.script() + copyScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            App.shop?.dress(content)       // or the tip is gone from the page until the app is closed
             web.load(URLRequest(url: App.home))
         }
         left = nil

@@ -6,7 +6,13 @@ import UIKit
 ///     {share: "text"}                   the phone's own share sheet
 ///     {awake: true}, {awake: false}     don't lock while someone is watching the answers come in
 ///     {settings: true}                  this app's page in Settings, where the microphone is turned back on
-enum AppFeatures { @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage()] }
+enum AppFeatures {
+    #if DEBUG
+    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage(), MadeUp()]
+    #else
+    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage()]
+    #endif
+}
 
 private struct Sharing: Feature {
     func hear(_ message: [String: Any]) {
