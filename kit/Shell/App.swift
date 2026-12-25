@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 
 /// What makes one of these apps itself, as its apps/<name>/project.yml says it (the KHG keys it puts in Info.plist).
 enum App {
@@ -31,6 +32,10 @@ enum App {
     static func inside(_ url: URL) -> URL {
         guard carries, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
         parts.scheme = Carried.scheme
+        // A site can be one folder of its address (eachie.ai/iphone). That folder is the top of the copy.
+        let folder = site.path().hasSuffix("/") ? String(site.path().dropLast()) : site.path()
+        if !folder.isEmpty, parts.path == folder || parts.path.hasPrefix(folder + "/") { parts.path.removeFirst(folder.count) }
+        if parts.path.isEmpty { parts.path = "/" }
         return parts.url ?? home
     }
     static func isInside(_ url: URL) -> Bool { carries ? url.scheme == Carried.scheme : isHome(url) }
@@ -56,9 +61,14 @@ enum App {
 /// and every feature hears all of it. Each app lists its own in `AppFeatures.all`.
 @MainActor protocol Feature {
     func start()
+    /// The web view is made and no page has opened in it yet.
+    func opened(_ web: WKWebView)
     func hear(_ message: [String: Any])
 }
-extension Feature { func start() {} }
+extension Feature {
+    func start() {}
+    func opened(_ web: WKWebView) {}
+}
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {

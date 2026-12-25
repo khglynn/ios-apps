@@ -41,6 +41,8 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
         super.viewDidLoad()
         view.backgroundColor = .ground
         fill(with: web)
+        Page.web = web
+        AppFeatures.all.forEach { $0.opened(web) }
         carried?.opened(web)
         network.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }

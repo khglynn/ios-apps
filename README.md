@@ -9,6 +9,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 | **Lift** (`apps/lift`) | lift.kevinhg.com, khglynn/wkt `site/` | the live site | `com.kevinhg.lift`, Apple ID 6851961466 |
 | **The Voting App** (`apps/voting`) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | **Gut** (`apps/gut`) | gut.kevinhg.com, khglynn/gut. Private: Kevin's own | the live site, from behind its sign-in | `com.kevinhg.gut`, Apple ID 6851961793. TestFlight for him alone, so no tip and no App Store page |
+| **Eachie** (`apps/eachie`) | eachie.ai, khglynn/eachie `iphone/` | carries one page made for it, at eachie.ai/iphone. The live site's sign-in sends a first visit to another address and back, which an app can't follow | `com.kevinhg.eachie`, Apple ID 6851961354 |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.
@@ -25,7 +26,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | | |
 |---|---|
 | `kit/Shell/` | The app itself, in Swift, with nothing from npm. `App.swift` is what makes each one itself, `WebScreen.swift` the one screen and where taps go, `SignIn.swift` signing in on somebody else's site |
-| `kit/Shell/Carried.swift`, `SiteStore.swift` | For an app that carries its site: the copy it opens, and how a newer one comes in |
+| `kit/Shell/Carried.swift`, `SiteStore.swift` | For an app that carries its site: the copy it opens, and how a newer one comes in. The site can be one folder of its address (`KHGSite: https://eachie.ai/iphone`) |
 | `kit/Shell/Shop.swift`, `ShopDoor.swift`, `AppleTill.swift`, `tips.js` | The monthly tip every app can take, and the sheet for it. `kit/SHOP.md` is all about it |
 | `kit/ShopChecks/` | The tip against Apple's own test store, in the Simulator |
 | `kit/Shell/Files.swift` | A file a page offers to download, handed to the share sheet |
@@ -46,7 +47,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
-A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
+A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, and Eachie's in `apps/eachie/App/Features.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
 
 ## From a change to his phone
 
