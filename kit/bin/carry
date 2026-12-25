@@ -27,7 +27,8 @@ shell = int(re.search(r"^\s*KHGShell:\s*(\d+)", facts, re.M).group(1))
 def get(path):
     if source:
         return (pathlib.Path(source) / path.lstrip("/")).read_bytes()
-    path = "/" if path == "/index.html" else path  # a host can answer /index.html with a redirect to it (Vercel does)
+    # A host can answer /index.html with a redirect to / (Vercel does). For a site in a folder it's the folder that redirects.
+    path = "/" if path == "/index.html" and "/" not in site.removeprefix("https://") else path
     with urllib.request.urlopen(urllib.request.Request(site + path, headers={"Cache-Control": "no-cache", "User-Agent": "ios-apps/carry"}), timeout=60) as answer:
         return answer.read()
 
