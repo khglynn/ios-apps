@@ -11,28 +11,32 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # What needs no Simulator: the copy of a site an app carries, and the App Store pages.
+  # What needs no Simulator: the copy of a site an app carries, the monthly tip, and the App Store pages.
   kit:
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: kit/test/site-store
-      - run: node --test kit/test/store.test.mjs
+      - run: kit/test/shop
+      - run: kit/test/tips
+      - run: node --test kit/test/store.test.mjs kit/test/products.test.mjs
   simulator:
     strategy:
       fail-fast: false
       matrix:
-        app: [voting]
+        app: [lift, voting]
     # A named macOS, so a new Xcode only comes in by a change here.
     runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       # TEMPORARY, until khglynn/voting-guide#176 is live: the site's branch instead of the live site.
-      - uses: actions/checkout@v7
+      - if: matrix.app == 'voting'
+        uses: actions/checkout@v7
         with: { repository: khglynn/voting-guide, ref: app-monthly-tip, path: .site }
-      - run: cd .site && npm ci --silent && npm run build && echo "CARRY_FROM=$PWD/dist" >> "$GITHUB_ENV"
+      - if: matrix.app == 'voting'
+        run: cd .site && npm ci --silent && npm run build && echo "CARRY_FROM=$PWD/dist" >> "$GITHUB_ENV"
       - run: kit/bin/simulator ${{ matrix.app }} "$RUNNER_TEMP/pictures"
       - if: always()
         uses: actions/upload-artifact@v7
