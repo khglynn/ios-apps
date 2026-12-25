@@ -101,6 +101,13 @@ import XCTest
     }
     private func until(_ otherwise: String, line: UInt = #line, _ so: () -> Bool) async {
         for _ in 0..<100 { if so() { return }; try? await Task.sleep(for: .milliseconds(100)) }
-        XCTFail(otherwise, line: line)
+        let told = said.map { one in ["did", "answer", "why", "id"].compactMap { one[$0] as? String }.joined(separator: " ") }
+        XCTFail("\(otherwise). \(await apples()). The page was told: \(told.joined(separator: ", "))", line: line)
+    }
+    /// What Apple's side has when something didn't come, to tell its test store having a bad day from a mistake of ours.
+    private func apples() async -> String {
+        let made = apple.allTransactions().map { "\($0.productIdentifier)\($0.pendingAskToBuyConfirmation ? " (waiting)" : "")" }
+        let asked = Date.now, on = await AppleTill().monthly(), left = await AppleTill().unfinished()
+        return "Apple's store has \(made), its list says \(on.map { "\($0)" } ?? "nothing is on"), \(left.count) unfinished, and saying so took \(Date.now.timeIntervalSince(asked)) s"
     }
 }
