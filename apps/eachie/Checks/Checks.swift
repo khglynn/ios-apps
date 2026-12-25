@@ -145,6 +145,7 @@ final class Checks: XCTestCase {
 
     private func open(madeUp: Bool) {
         if madeUp { app.launchEnvironment["KHG_MADE_UP"] = "1" }
+        app.launchEnvironment["KHG_SITE"] = "https://localhost/iphone"   // or it would go and get the live page
         app.launch()
         XCTAssert(words("working on?").waitForExistence(timeout: 60), "the page never came")
         sleep(2)

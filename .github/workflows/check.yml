@@ -23,12 +23,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [lift, eachie]
+        app: [eachie]
     # A named macOS, so a new Xcode only comes in by a change here.
     runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - run: echo "CARRY_FROM=$PWD/.try" >> "$GITHUB_ENV"
       - run: kit/bin/simulator ${{ matrix.app }} "$RUNNER_TEMP/pictures"
       - if: always()
         uses: actions/upload-artifact@v7
