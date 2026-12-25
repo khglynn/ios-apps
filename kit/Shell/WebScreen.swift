@@ -69,8 +69,8 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
 
     func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler decide: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, let scheme = url.scheme, action.targetFrame?.isMainFrame != false else { return decide(.allow) }
-        if action.shouldPerformDownload { return decide(.download) }
         if App.isInside(url) {
+            if action.shouldPerformDownload { return decide(.download) }
             // The site's own page in a new tab: there are no tabs, so it opens here, and a swipe from the edge goes back.
             if action.targetFrame == nil { decide(.cancel); return load(url) }
             return decide(.allow)
@@ -96,7 +96,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
     /// The page wants to listen, or to use the camera live. iOS asks for the app, once and in the words of its project.yml; without
     /// this the page would ask again, in an address's name, each time it opened. (Taking a photo for a form needs nothing here.)
     func webView(_ web: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler decide: @escaping @MainActor (WKPermissionDecision) -> Void) {
-        decide(frame.isMainFrame && origin.host == App.site.host() ? .grant : .deny)
+        decide(frame.isMainFrame && origin.protocol == App.home.scheme && origin.host == App.home.host() ? .grant : .deny)
     }
 
     /// A file the page hands over: there's no downloads folder here, so the share sheet asks where it goes.

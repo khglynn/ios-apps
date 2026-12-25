@@ -34,21 +34,22 @@ xcrun simctl bootstatus "$UDID" -b > /dev/null
 
 AWAY=""
 fresh_names() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; }
-take_away() { for host in "${@:-$HOST}"; do printf '127.0.0.1 %s # kit\n::1 %s # kit\n' "$host" "$host"; done | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; }
+take_away() { AWAY=1; for host in "${@:-$HOST}"; do printf '127.0.0.1 %s # kit\n::1 %s # kit\n' "$host" "$host"; done | sudo tee -a /etc/hosts > /dev/null; fresh_names; }
 bring_back() {
-  [ -z "$MADE_UP" ] || { sudo pkill -f "$ROOT/apps/$NAME/made-up/site.py" || true; MADE_UP=""; }
+  [ -z "$MADE_UP" ] || { sudo pkill -f "$ROOT/apps/$NAME/made-up/site.py" || true; sudo rm -rf "$WORK/made-up"; MADE_UP=""; }
   [ -z "$AWAY" ] || { sudo sed -i '' '/ # kit$/d' /etc/hosts; AWAY=""; fresh_names; }
 }
 MADE_UP=""
 make_up() {
   bring_back
-  sudo rm -rf "$WORK/made-up"; MADE_UP=1
+  MADE_UP=1
   sudo python3 "$ROOT/apps/$NAME/made-up/site.py" "$WORK/made-up" >> "$OUT/made-up site.log" 2>&1 &
   for _ in $(seq 60); do [ -f "$WORK/made-up/hosts" ] && break; sleep 1; done
   xcrun simctl keychain "$UDID" add-root-cert "$WORK/made-up/ca.pem"
   take_away $(cat "$WORK/made-up/hosts")
 }
 trap bring_back EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitHub: the line above still has to run
 
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do

@@ -93,6 +93,16 @@ final class Checks: XCTestCase {
     func test5_MadeUp_AFile() {
         app.launch()
         XCTAssert(words("Signed in").waitForExistence(timeout: 60))
+        // With the sign-in run out, what comes back is the door's page, and that isn't his file.
+        tap(button("End the sign-in"))
+        XCTAssert(words("Signed out").waitForExistence(timeout: 20))
+        tap(app.webViews.links["Take the list"])
+        let told = app.alerts["That file didn’t come"]
+        XCTAssert(told.waitForExistence(timeout: 40), "it said nothing about the file")
+        told.buttons["OK"].tap()
+        tap(button("Reload"))
+        signIn()
+
         tap(app.webViews.links["Take the list"])
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'made-up-list'")).firstMatch.waitForExistence(timeout: 40), "the share sheet never came")
         picture("10 a file")

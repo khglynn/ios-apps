@@ -18,7 +18,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 - **The live site** (Lift). The app's page is the site's own address, so sign-ins, saves and links work as they do in a browser. No signal is the site's own service worker's job, after one open with signal. Pick this when the site has sign-ins or saves tied to its address.
 - **Carrying the site** (`KHGCarries: true` in `project.yml`). The site ships inside the app, so even the very first open works with no signal. The app asks the live site for its list of files (`/app/release.json`, which the site's own build writes), fetches what changed, checks each file, and uses the new copy when someone next opens it. Pick this for a site whose pages stand alone, or one people need in a place with no signal.
 
-**A site behind a sign-in** (`KHGDoor`, beside either). When Cloudflare Access stands in front of the whole site, its pages open in the app too, because the cookie they leave is what lets the site in. Its domain goes in `WKAppBoundDomains` as well. Only the emailed code works there: Google refuses to sign anyone in inside an app's web view, and a passkey made for the browser isn't offered to an app. So a door that stops offering the code locks the app out.
+**A live site behind a sign-in** (`KHGDoor`). When Cloudflare Access stands in front of the whole site, its pages open in the app too, because the cookie they leave is what lets the site in. Its domain goes in `WKAppBoundDomains` as well. Only the emailed code works there: Google refuses to sign anyone in inside an app's web view, and a passkey made for the browser isn't offered to an app. So a door that stops offering the code locks the app out.
 
 ## What's here
 

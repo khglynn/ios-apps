@@ -1,10 +1,7 @@
-# Gut to TestFlight, for Kevin's phone only, whenever a merge changes the app. A change to gut.kevinhg.com needs no build: the app
-# opens the live site.
+# Gut to TestFlight, for Kevin's phone only. By hand until its record is made at Apple; then give it lift-testflight.yml's `push`
+# part, with apps/gut, and add gut to keep-fresh.yml. A change to gut.kevinhg.com needs no build: the app opens the live site.
 name: Gut to TestFlight
 on:
-  push:
-    branches: [main]
-    paths: ["kit/**", "apps/gut/**"]
   workflow_dispatch:
 permissions:
   contents: read
