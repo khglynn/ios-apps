@@ -4,8 +4,8 @@ import Foundation
 /// but after a pause it can start over with only the newest words (developers report it on iOS 17 and 18 with recognition on the
 /// phone: developer.apple.com/forums/thread/731761). Someone who stops to think would watch the start of their question go.
 ///
-/// So after a pause, words that don't carry on from the last ones are taken as more, not as a better version. Foundation only, so
-/// kit/test/spoken can run it on any Mac.
+/// So after a pause, fewer words that don't carry on from the last ones are taken as more, not as a better version. Foundation only,
+/// so kit/test/spoken can run it on any Mac.
 struct Spoken {
     /// This long with nothing new is a pause. While someone is talking, the words come several times a second.
     static let pause: TimeInterval = 1
@@ -18,7 +18,7 @@ struct Spoken {
         defer { last = new; at = now }
         // It had the start all along.
         if !before.isEmpty, Self.letters(new).count >= Self.letters(before).count, Self.carriesOn(from: before, to: new) { before = ""; return }
-        if talking, now - at >= Self.pause, !last.isEmpty, !Self.carriesOn(from: last, to: new) { before = words }
+        if talking, now - at >= Self.pause, !last.isEmpty, Self.isLess(new, than: last), !Self.carriesOn(from: last, to: new) { before = words }
     }
 
     /// Whether `new` is `old` again, said better or with more after it. Only letters and numbers count.
@@ -28,5 +28,7 @@ struct Spoken {
         if new.count * 2 < old.count, same == new.count { return false }
         return same * 2 >= min(old.count, new.count)
     }
+    /// Starting over, it has a word or two. A better version of a whole sentence is about as long as the last one, or longer.
+    private static func isLess(_ new: String, than old: String) -> Bool { new.split(separator: " ").count < old.split(separator: " ").count || letters(new).count < letters(old).count }
     private static func letters(_ text: String) -> [Character] { Array(text.lowercased().filter { $0.isLetter || $0.isNumber }) }
 }

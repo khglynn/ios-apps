@@ -66,7 +66,7 @@ final class Checks: XCTestCase {
     }
 
     func test3_OutLoud() {
-        open(madeUp: true)
+        open(madeUp: true, slowly: true)                    // the first open on that iOS
         tap(button("Ask out loud"))
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         var asked = false

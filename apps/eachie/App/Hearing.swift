@@ -84,7 +84,7 @@ import UIKit
     private func said(_ words: String, _ over: Bool, _ mine: Turn) {
         guard turn === mine else { return }
         if !words.isEmpty {
-            mine.spoken.hear(words, at: ProcessInfo.processInfo.systemUptime, talking: mine.stage == .listening)
+            mine.spoken.hear(words, at: Date.now.timeIntervalSinceReferenceDate, talking: mine.stage == .listening)
             tell(["words": mine.spoken.words])
             if mine.stage == .listening { wait(Self.pause, mine) }
         }
