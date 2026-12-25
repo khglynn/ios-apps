@@ -42,7 +42,7 @@ at("talk").onclick = () => {
   const say = (what) => { said.push(what); at("heard").textContent = said.join(", "); };
   ears.onstart = () => say("Listening");
   ears.onaudiostart = () => say("microphone on");
-  ears.onresult = (e) => say(`heard ${e.results.length}`);
+  ears.onresult = () => { if (!said.includes("heard something")) say("heard something"); };
   ears.onerror = (e) => say(`error ${e.error} ${e.message ?? ""}`);
   ears.onend = () => { say("stopped"); ears = null; };
   ears.start();

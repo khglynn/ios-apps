@@ -70,7 +70,7 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
   case "$one" in *Store*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
   for go in first second; do
-    case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true; xcrun simctl privacy "$UDID" reset all "$ID" || true ;; esac
+    case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
     echo "== $one, $go go"
     PASSED=1
     build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""

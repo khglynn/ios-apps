@@ -38,82 +38,58 @@ final class Checks: XCTestCase {
         XCTAssert(words("This phone was here before").waitForExistence(timeout: 10), "signing in again lost what the page keeps on the phone")
     }
 
-    /// iOS asks once for each, in the app's words, and the page never asks for itself.
-    func test3_MadeUp_NeverOpened_Listening() {
-        app.launch()
-        backToTheDoor()
-        signIn()
+    /// The page may listen, and is never asked about by its address. The Simulator's web view has a pretend microphone, so iOS's own
+    /// two questions, in the words of project.yml, and any real hearing are for a real phone.
+    func test3_MadeUp_Listening() {
+        openSignedIn()
         tap(button("Talk"))
-        var asked: [String] = []
-        while asked.count < 3, phone.alerts.firstMatch.waitForExistence(timeout: 25) {
-            let alert = phone.alerts.firstMatch
-            asked.append(alert.label + " / " + alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " / "))
-            picture("4 iOS asks \(asked.count)")
-            alert.buttons.matching(NSPredicate(format: "label IN {'Allow', 'OK'}")).firstMatch.tap()
-            sleep(2)
-        }
-        note("what iOS asked", asked.joined(separator: "\n"))
-        XCTAssertFalse(app.alerts.firstMatch.exists, "the page asked for itself")
-        sleep(5)
-        picture("5 listening")
-        note("what the page heard", heard())
-        XCTAssertEqual(asked.count, 2, "\(asked)")
-        XCTAssertFalse(heard().contains("allowed"), heard())
-        XCTAssert(heard().contains("Listening"), heard())
-
-        putAway()
-        app.launch()
-        XCTAssert(words("Signed in").waitForExistence(timeout: 60))
+        XCTAssert(words("heard something").waitForExistence(timeout: 30), "the page isn't allowed to listen, or heard nothing")
+        XCTAssertFalse(phone.alerts.firstMatch.exists || app.alerts.firstMatch.exists, "it asked for the page by its address")
+        picture("4 listening")
         tap(button("Talk"))
-        sleep(8)
-        picture("6 listening again")
-        note("what the page heard again", heard())
-        XCTAssertFalse(phone.alerts.firstMatch.exists || app.alerts.firstMatch.exists, "asked again")
-        XCTAssert(heard().contains("Listening"), heard())
+        XCTAssert(words("stopped").waitForExistence(timeout: 20), "a second tap didn't stop it")
     }
 
     /// The Simulator has photos and no camera, so this picks one. Taking one is for a real phone.
     func test4_MadeUp_Photo() {
-        app.launch()
-        XCTAssert(words("Signed in").waitForExistence(timeout: 60))
+        openSignedIn()
         tap(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add photos'")).firstMatch)
         let library = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Photo Library'")).firstMatch
         XCTAssert(library.waitForExistence(timeout: 20), "no menu of where the photo comes from")
-        picture("7 where from")
+        picture("5 where from")
         library.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssert(photo.waitForExistence(timeout: 60), "the photos never came")
         sleep(2)
         tap(photo)
         sleep(2)
-        picture("8 picked")
+        picture("6 picked")
         tap(app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch)
         XCTAssert(words("Sent 1: JPEG whole").waitForExistence(timeout: 60), "the photo didn't reach the site")
-        picture("9 sent")
+        picture("7 sent")
     }
 
     func test5_MadeUp_AFile() {
-        app.launch()
-        XCTAssert(words("Signed in").waitForExistence(timeout: 60))
-        // With the sign-in run out, what comes back is the door's page, and that isn't his file.
+        openSignedIn()
+        // With the sign-in run out, what comes back is the door, and that isn't the file.
         tap(button("End the sign-in"))
         XCTAssert(words("Signed out").waitForExistence(timeout: 20))
         tap(app.webViews.links["Take the list"])
         let told = app.alerts["That file didn’t come"]
         XCTAssert(told.waitForExistence(timeout: 40), "it said nothing about the file")
+        picture("8 no file, signed out")
         told.buttons["OK"].tap()
-        tap(button("Reload"))
         signIn()
 
         tap(app.webViews.links["Take the list"])
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'made-up-list'")).firstMatch.waitForExistence(timeout: 40), "the share sheet never came")
-        picture("10 a file")
+        picture("9 a file")
     }
 
     func test6_NoSignal() {
         app.launch()
         XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 90))
-        picture("11 no signal")
+        picture("10 no signal")
     }
 
     /// A Simulator can still be signed in from the check before, even with the app taken off it and put back.
@@ -122,6 +98,10 @@ final class Checks: XCTestCase {
         tap(button("End the sign-in"))
         XCTAssert(words("Signed out").waitForExistence(timeout: 20))
         tap(button("Reload"))
+    }
+    private func openSignedIn() {
+        app.launch()
+        if !words("Signed in").waitForExistence(timeout: 40) { signIn() }
     }
     /// Through the made-up door, as far as the page behind it.
     private func signIn(picture name: String? = nil) {
@@ -147,21 +127,12 @@ final class Checks: XCTestCase {
         XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 20), "no keyboard")
         box.typeText(text)
     }
-    private func heard() -> String {
-        for start in ["Listening", "error", "Not listening", "This page can't"] where words(start).exists { return words(start).label }
-        return "nothing"
-    }
     private func words(_ some: String) -> XCUIElement { app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", some)).firstMatch }
     private func button(_ name: String) -> XCUIElement { app.webViews.buttons[name].firstMatch }
     /// Where it is on the screen: a page's own button can have something of the page's lying over it.
     private func tap(_ one: XCUIElement) {
         XCTAssert(one.waitForExistence(timeout: 20), "nothing to tap: \(one)")
         one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-    }
-    private func note(_ name: String, _ text: String) {
-        let one = XCTAttachment(string: text)
-        one.name = name; one.lifetime = .keepAlways
-        add(one)
     }
     private func picture(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

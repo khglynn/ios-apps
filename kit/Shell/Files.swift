@@ -38,7 +38,7 @@ import WebKit
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         if let file = files.removeValue(forKey: ObjectIdentifier(download)) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         guard let screen, screen.presentedViewController == nil else { return }
-        let alert = UIAlertController(title: "That file didn’t come", message: "Reload the page and try again.", preferredStyle: .alert)
+        let alert = UIAlertController(title: "That file didn’t come", message: "Try once more. If you’re signed out, sign in first.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         screen.present(alert, animated: true)
     }
