@@ -1,0 +1,32 @@
+# Throwaway: Lift's tip checks many times over, to find out why one fails now and then. Never merge it.
+name: Try the tip's checks
+on:
+  push:
+    branches: [try-tip-checks]
+permissions:
+  contents: read
+jobs:
+  many:
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [1, 2, 3]
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -euo pipefail
+          P="$(kit/bin/project lift | tail -1)"
+          U="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          f = [(tuple(map(int, re.findall(r"iOS-(\d+)-(\d+)", o)[0])), d) for o, ds in json.load(sys.stdin)["devices"].items() if "iOS" in o for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
+          n = max(v for v, _ in f if v < (26, 4)); print(min((d for v, d in f if v == n), key=lambda d: (len(d["name"]), d["name"]))["udid"])')"
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null
+          xcodebuild build-for-testing -project "$P" -scheme Lift -destination "platform=iOS Simulator,id=$U" -derivedDataPath "$RUNNER_TEMP/d" > "$RUNNER_TEMP/build.log" 2>&1 || { grep error: "$RUNNER_TEMP/build.log"; exit 1; }
+          xcodebuild test-without-building -project "$P" -scheme Lift -destination "platform=iOS Simulator,id=$U" -derivedDataPath "$RUNNER_TEMP/d" -only-testing:ShopChecks -test-iterations 12 > "$RUNNER_TEMP/shop.log" 2>&1 || BAD=1
+          grep -E "Test Case.*(passed|failed)|error: -|Error finishing|verify signature|Executed" "$RUNNER_TEMP/shop.log" || true
+          exit "${BAD:-0}"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "try-${{ matrix.which }}", path: "${{ runner.temp }}/shop.log" }
