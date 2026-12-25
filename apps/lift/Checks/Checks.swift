@@ -9,18 +9,18 @@ final class Checks: XCTestCase {
 
     func test1_ASetAndItsRest() {
         app.launch()
-        let lift = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lift '")).firstMatch
+        let lift = button("Lift ")
         XCTAssert(lift.waitForExistence(timeout: 90), "Lift's front page never came")
         sleep(3)
         picture("1 opens")
         tap(lift)
-        let done = app.webViews.buttons["Set done"]
+        let done = button("Set done")
         XCTAssert(done.waitForExistence(timeout: 60), "the workout didn't open")
         sleep(3)
         picture("2 a set to do")
         tap(done)
         if !siteTells {
-            XCTAssert(app.webViews.buttons["Skip the rest"].waitForExistence(timeout: 60), "the set wasn't logged")
+            XCTAssert(button("Skip the rest").waitForExistence(timeout: 60), "the set wasn't logged")
             picture("3 resting")
             app.terminate()
             app.launchEnvironment = ["LIFT_REST": "60"]
@@ -41,7 +41,7 @@ final class Checks: XCTestCase {
 
     func test2_NoSignal_InTheMiddleOfAWorkout() {
         app.launch()
-        XCTAssert(app.webViews.buttons["Set done"].waitForExistence(timeout: 90), "it didn't open again with no signal")
+        XCTAssert(button("Set done").waitForExistence(timeout: 90), "it didn't open again with no signal")
         sleep(3)
         picture("6 no signal")
     }
@@ -54,6 +54,8 @@ final class Checks: XCTestCase {
 
     /// Whether the live site has the file that tells the app about a rest: its release lists what it's made of.
     private var siteTells: Bool { (try? String(contentsOf: URL(string: "https://lift.kevinhg.com/release.json")!, encoding: .utf8))?.contains("/app.js") == true }
+    /// A button of the page's, by how its name starts. iOS has the name as it's painted, and Lift paints most of them in capitals.
+    private func button(_ name: String) -> XCUIElement { app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", name)).firstMatch }
     /// Where it is on the screen: a page's own button can have something of the page's lying over it.
     private func tap(_ one: XCUIElement) { one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     private func words(_ some: String) -> XCUIElement { phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", some)).firstMatch }
