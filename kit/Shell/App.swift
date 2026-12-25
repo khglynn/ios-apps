@@ -1,0 +1,83 @@
+import UIKit
+
+/// What makes one of these apps itself, as its apps/<name>/project.yml says it (the KHG keys it puts in Info.plist).
+enum App {
+    static let name = said("CFBundleDisplayName")
+    /// The live site this app is a window onto.
+    static let site = URL(string: said("KHGSite"))!
+    /// Another site's sign-in page that the site sends people to, and the path on the site it sends them back to.
+    static let signIn = info["KHGSignIn"] as? String
+    static let signInReturn = info["KHGSignInReturn"] as? String
+    /// The headline's typeface, one of UIAppFonts. The phone's own without one.
+    static let face = info["KHGFace"] as? String
+    /// What the screen for no signal says, under its headline.
+    static let noSignal = said("KHGNoSignal")
+
+    /// Ships the site inside it (Carried.swift), instead of opening the live one.
+    static let carries = info["KHGCarries"] as? Bool ?? false
+    /// Where this app's page is: the live site, or the copy it carries.
+    static let home = carries ? URL(string: "\(Carried.scheme)://\(site.host()!)/")! : site
+    /// The site a carried copy is kept in step with. A Simulator check can name another (KHG_SITE), a build someone installs can't.
+    static var source: URL {
+        #if DEBUG
+        if let other = ProcessInfo.processInfo.environment["KHG_SITE"].flatMap(URL.init(string:)) { return other }
+        #endif
+        return site
+    }
+    /// A page of the site's, at the address it has in this app.
+    static func inside(_ url: URL) -> URL {
+        guard carries, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
+        parts.scheme = Carried.scheme
+        return parts.url ?? home
+    }
+    static func isInside(_ url: URL) -> Bool { carries ? url.scheme == Carried.scheme : isHome(url) }
+
+    /// What this app sells: the products.json in its App folder (kit/SHOP.md). Nil in an app without one.
+    @MainActor static let shop = ShopDoor(till: AppleTill(), home: home)
+
+    static let userAgent = "Mobile/15E148 \(name.filter(\.isLetter))App/\(said("CFBundleShortVersionString"))"
+
+    /// A page of the site's own.
+    static func isHome(_ url: URL) -> Bool { url.scheme == "https" && url.host() == site.host() }
+    static func isSignInReturn(_ url: URL) -> Bool { isHome(url) && signInReturn != nil && url.path() == signInReturn }
+
+    private static let info = Bundle.main.infoDictionary ?? [:]
+    private static func said(_ key: String) -> String {
+        guard let value = info[key] as? String else { fatalError("\(key) isn't in the app's project.yml") }
+        return value
+    }
+}
+
+/// Something an app does that its page can't. The page says what's going on (`window.webkit.messageHandlers.kevinhg.postMessage`),
+/// and every feature hears all of it. Each app lists its own in `AppFeatures.all`.
+@MainActor protocol Feature {
+    func start()
+    func hear(_ message: [String: Any])
+}
+extension Feature { func start() {} }
+
+@main final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        App.shop?.start()
+        AppFeatures.all.forEach { $0.start() }
+        return true
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    private let screen = WebScreen()
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = screen
+        window.makeKeyAndVisible()
+        self.window = window
+        screen.open(options.userActivities.compactMap(\.webpageURL).first ?? options.urlContexts.first?.url)
+    }
+    /// A link of the site's that iOS gives the app: only those its apple-app-site-association names.
+    func scene(_ scene: UIScene, continue activity: NSUserActivity) { screen.open(activity.webpageURL) }
+    /// A tap on the app's own card on the lock screen, or in the Dynamic Island.
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) { screen.open(contexts.first?.url) }
+}

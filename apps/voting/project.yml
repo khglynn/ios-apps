@@ -1,0 +1,28 @@
+# The Voting App: https://vote.kevinhg.com, from khglynn/voting-guide. The whole guide, every place in it, is inside the app, so a
+# ballot opens at a polling place with no signal, on the first try. kit/bin/carry puts it there before a build.
+name: Voting
+include: [../../kit/app.yml]
+targets:
+  Voting:
+    templates: [App]
+    sources: [App, { path: site, type: folder }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.voting }
+    scheme: { testTargets: [Checks] }
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Voting App
+        KHGSite: https://vote.kevinhg.com/
+        KHGCarries: true
+        KHGShell: 1                                      # what the site's own list asks for (its scripts/app-release.mjs)
+        KHGNoSignal: Close the app and open it again.    # its pages are in the app, so this shows only if they won't load
+        UIUserInterfaceStyle: Automatic
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.developer.associated-domains: [applinks:vote.kevinhg.com]
+  Checks:
+    templates: [Checks]
+    sources: [Checks]
+    dependencies: [{ target: Voting }]

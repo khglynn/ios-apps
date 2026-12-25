@@ -1,0 +1,21 @@
+#!/bin/bash
+# kit/bin/project <app>: makes the app's Xcode project from its project.yml and kit/app.yml. Any Mac, Xcode or not.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+APP="$ROOT/apps/${1:?which app? $(ls "$ROOT/apps" | xargs)}"
+[ -f "$APP/project.yml" ] || { echo "no $APP/project.yml"; exit 2; }
+
+# An app that carries its site gets the live one's files now (kit/Shell/Carried.swift).
+! grep -qE '^ *KHGCarries: true' "$APP/project.yml" || "$ROOT/kit/bin/carry" "$1" >&2
+
+# XcodeGen, one exact release, checked by its fingerprint. To move to a newer one, change both.
+VERSION=2.49.1 SHA=85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+TOOL="$ROOT/.tools/xcodegen-$VERSION"
+if [ ! -x "$TOOL/xcodegen/bin/xcodegen" ]; then
+  mkdir -p "$TOOL"
+  curl -fsSL --retry 3 -o "$TOOL.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$VERSION/xcodegen.zip"
+  echo "$SHA  $TOOL.zip" | shasum -a 256 -c - > /dev/null || { echo "XcodeGen $VERSION isn't the file it was"; exit 1; }
+  unzip -q -o "$TOOL.zip" -d "$TOOL"
+fi
+"$TOOL/xcodegen/bin/xcodegen" generate --quiet --spec "$APP/project.yml" --project "$APP"
+ls -d "$APP"/*.xcodeproj

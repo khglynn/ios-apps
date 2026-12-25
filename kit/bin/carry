@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""kit/bin/carry <app> [--from <a built site>]: puts the site inside an app that carries it (KHGCarries), in apps/<app>/site.
+
+By itself it takes the very files the live site is serving, by the site's own list (<site>/app/release.json), and checks each
+against its fingerprint. So an app is never ahead of its site, or behind it on the day it's built. --from takes a site built on
+this machine instead, to try a change before it's live. kit/bin/project runs this for an app that needs it.
+"""
+import concurrent.futures
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import sys
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+args = sys.argv[1:]
+source = args[args.index("--from") + 1] if "--from" in args else os.environ.get("CARRY_FROM", "")
+app = ROOT / "apps" / args[0]
+facts = (app / "project.yml").read_text()
+site = re.search(r"^\s*KHGSite:\s*(https://\S+?)/?\s*(?:#.*)?$", facts, re.M).group(1)
+shell = int(re.search(r"^\s*KHGShell:\s*(\d+)", facts, re.M).group(1))
+
+
+def get(path):
+    if source:
+        return (pathlib.Path(source) / path.lstrip("/")).read_bytes()
+    path = "/" if path == "/index.html" else path  # a host can answer /index.html with a redirect to it (Vercel does)
+    with urllib.request.urlopen(urllib.request.Request(site + path, headers={"Cache-Control": "no-cache", "User-Agent": "ios-apps/carry"}), timeout=60) as answer:
+        return answer.read()
+
+
+def bring(one):
+    path = one["p"]
+    # The same rule as SiteStore.safe.
+    if not re.fullmatch(r"(/[A-Za-z0-9_@+-][A-Za-z0-9_.@+-]*)+", path):
+        sys.exit(f"the site's list names a path the app would refuse: {path}")
+    data = get(path)
+    if hashlib.sha256(data).hexdigest() != one["h"]:
+        sys.exit(f"{path} isn't what the site's list says. A deploy may be under way: run it again")
+    to = into / path.lstrip("/")
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_bytes(data)
+    return len(data)
+
+
+listed = json.loads(get("/app/release.json"))
+if listed["shell"] > shell:
+    sys.exit(f"the site needs an app with KHGShell {listed['shell']}, and this one is {shell}")
+into = app / "site"
+shutil.rmtree(into, ignore_errors=True)
+with concurrent.futures.ThreadPoolExecutor(8) as pool:
+    size = sum(pool.map(bring, listed["files"]))
+(into / "app-release.json").write_text(json.dumps(listed))
+print(f"carry: {len(listed['files'])} files, {size / 1e6:.1f} MB, release {listed['release']}, from {source or site}")

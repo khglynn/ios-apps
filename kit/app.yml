@@ -1,0 +1,42 @@
+# What every app's Xcode project has in common. An app's own is apps/<name>/project.yml, which includes this one, and
+# `kit/bin/project <name>` makes the project from the two (XcodeGen's words: github.com/yonaskolb/XcodeGen, Docs/ProjectSpec.md).
+# Nothing it makes is checked in.
+options:
+  deploymentTarget: { iOS: "18.0" }
+  generateEmptyDirectories: false
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"          # an iPad runs it as the iPhone app
+    DEVELOPMENT_TEAM: 63P283TPFT         # Kevin's team at Apple. It's in every app he signs, so no secret
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"         # testflight gives each build its own
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources: [Shell]
+    settings:
+      base: { ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: { UIColorName: Ground }
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - { UISceneConfigurationName: Default, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate }
+  # The app opened and used in the Simulator (kit/bin/simulator).
+  Checks:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      base: { GENERATE_INFOPLIST_FILE: YES }

@@ -1,0 +1,24 @@
+#!/bin/bash
+# kit/test/types [app ...]: does the app's Swift agree with Apple's frameworks? Any Mac, no Xcode. Apple's command line tools carry
+# the iPhone frameworks in their Mac form (Mac Catalyst), so everything but a few iPhone-only calls is checked. It builds and runs nothing.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SDK="$(xcrun --sdk macosx --show-sdk-path)" ios="System/iOSSupport"
+check() { # check <iOS version> <files...>
+  local floor="$1"; shift
+  swiftc -typecheck -parse-as-library -swift-version 5 -module-name App -sdk "$SDK" -target "$(uname -m)-apple-ios$floor-macabi" \
+    -Fsystem "$SDK/$ios/System/Library/Frameworks" -I "$SDK/$ios/usr/lib/swift" "$@"
+}
+# Xcode makes these three from each app's colour folder.
+colours="$(mktemp -d)/Colours.swift"
+echo 'import SwiftUI
+extension UIColor { static let ground = UIColor.black, ink = UIColor.white, accent = UIColor.red }
+extension ShapeStyle where Self == Color { static var ground: Color { .black }; static var ink: Color { .white }; static var accent: Color { .red } }' > "$colours"
+
+# The shop by itself, back to the oldest iPhone any of his apps runs on (Festival's, iOS 15).
+check 15.0 "$ROOT"/kit/Shell/{Shop,ShopDoor,AppleTill}.swift && echo "PASS  the shop, on iOS 15"
+for app in "${@:-voting}"; do
+  # Lock screen cards came to this Mac form of the frameworks long after the iPhone.
+  floor=18.0; ! grep -qs "import ActivityKit" "$ROOT/apps/$app"/App/*.swift || floor=27.3
+  check "$floor" "$colours" "$ROOT"/kit/Shell/*.swift "$ROOT/apps/$app"/App/*.swift $(ls -d "$ROOT/apps/$app"/Shared/*.swift 2> /dev/null) && echo "PASS  $app"
+done

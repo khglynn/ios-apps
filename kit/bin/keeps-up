@@ -1,0 +1,32 @@
+#!/bin/bash
+# kit/bin/keeps-up <app> <simulator> <the built .app>: does an app that carries its site (KHGCarries) take a change from the live
+# one? Installs it with a copy that isn't quite the live site's, opens it, waits, opens it again, and reads what SiteStore wrote
+# down: the live release is the one in use, and it painted.
+set -euo pipefail
+NAME="${1:?which app?}" UDID="$2" BUILT="$3"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)" WORK="$(mktemp -d)"
+ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$BUILT/Info.plist")"
+SITE="$(/usr/libexec/PlistBuddy -c 'Print :KHGSite' "$BUILT/Info.plist")"
+LIVE="$(curl -fsS "${SITE%/}/app/release.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["release"])')" \
+  || { echo "   the live site has no list for its app yet (app/release.json), so there's nothing to keep up with"; exit 0; }
+cp -R "$BUILT" "$WORK/old.app"
+python3 - "$WORK/old.app/site" <<'PY'
+import hashlib, json, pathlib, sys
+site = pathlib.Path(sys.argv[1]); page = site / "index.html"; listed = site / "app-release.json"
+page.write_text(page.read_text().replace("</head>", "<!-- an older copy --></head>", 1))
+said = json.loads(listed.read_text()); said["release"] = "an-older-copy"
+next(f for f in said["files"] if f["p"] == "/index.html")["h"] = hashlib.sha256(page.read_bytes()).hexdigest()
+listed.write_text(json.dumps(said))
+PY
+codesign --force --sign - "$WORK/old.app" 2> /dev/null || true
+xcrun simctl uninstall "$UDID" "$ID" 2> /dev/null || true
+xcrun simctl install "$UDID" "$WORK/old.app"
+xcrun simctl launch "$UDID" "$ID" > /dev/null
+STATE="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Library/NoCloud/site/state.json"
+read_state() { python3 -c 'import json, sys; s = json.load(open(sys.argv[1])); print(s.get("current") or "-", s.get("next") or "-", s.get("opens"))' "$STATE" 2> /dev/null || echo "- - -"; }
+for _ in $(seq 60); do read -r _ next _ <<< "$(read_state)"; [ "$next" = "$LIVE" ] && break; sleep 2; done
+[ "$next" = "$LIVE" ] || { echo "   the live release never came down: $(read_state)"; exit 1; }
+xcrun simctl terminate "$UDID" "$ID"; xcrun simctl launch "$UDID" "$ID" > /dev/null
+for _ in $(seq 30); do read -r current _ opens <<< "$(read_state)"; [ "$current $opens" = "$LIVE -1" ] && break; sleep 1; done
+[ "$current $opens" = "$LIVE -1" ] || { echo "   the live release came down but didn't open and paint: $(read_state)"; exit 1; }
+echo "   it took the live site's release ($LIVE) by itself, opened it, and it painted"

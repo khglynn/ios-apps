@@ -1,0 +1,21 @@
+# One app built and sent to TestFlight. Never started by itself: each app has a file of its own that calls this one
+# (lift-testflight.yml), and keep-fresh.yml calls it for all of them.
+name: TestFlight
+on:
+  workflow_call:
+    inputs:
+      app: { type: string, required: true }
+permissions:
+  contents: read
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: kit/bin/testflight ${{ inputs.app }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

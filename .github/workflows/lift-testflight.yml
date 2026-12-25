@@ -1,0 +1,16 @@
+# Lift to TestFlight, whenever a merge changes the app. A change to lift.kevinhg.com needs no build: the app opens the live site.
+name: Lift to TestFlight
+on:
+  push:
+    branches: [main]
+    paths: ["kit/**", "apps/lift/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight-lift
+jobs:
+  send:
+    uses: ./.github/workflows/testflight.yml
+    with: { app: lift }
+    secrets: inherit

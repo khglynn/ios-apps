@@ -1,0 +1,67 @@
+# Kevin's iPhone apps
+
+One place for how his iPhone apps are made, apart from the code of the sites they come from. This repo is public, so GitHub's Macs build it for free: no keys, prices, plans or unreleased art go in it. Those live in a private repo, khglynn/app-hub. Each app is a small folder here; everything they share is in `kit/`.
+
+**A site stays the product.** An app is a window onto it, plus the few things only an app can do. So a change to a site reaches his phone with no new build and nothing for him to do, and a feature that could be on the site belongs on the site.
+
+| App | Site, and its repo | How it opens | At Apple |
+|---|---|---|---|
+| **Lift** (`apps/lift`) | lift.kevinhg.com, khglynn/wkt `site/` | the live site | `com.kevinhg.lift`; its record isn't made yet |
+| **The Voting App** (`apps/voting`; in no workflow yet, because it builds once its site lists its files) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
+| Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
+
+Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.
+
+## The two ways an app opens
+
+- **The live site** (Lift). The app's page is the site's own address, so sign-ins, saves and links work as they do in a browser. No signal is the site's own service worker's job, after one open with signal. Pick this when the site has sign-ins or saves tied to its address.
+- **Carrying the site** (`KHGCarries: true` in `project.yml`). The site ships inside the app, so even the very first open works with no signal. The app asks the live site for its list of files (`/app/release.json`, which the site's own build writes), fetches what changed, checks each file, and uses the new copy when someone next opens it. Pick this for a site whose pages stand alone, or one people need in a place with no signal.
+
+## What's here
+
+| | |
+|---|---|
+| `kit/Shell/` | The app itself, in Swift, with nothing from npm. `App.swift` is what makes each one itself, `WebScreen.swift` the one screen and where taps go, `SignIn.swift` signing in on somebody else's site |
+| `kit/Shell/Carried.swift`, `SiteStore.swift` | For an app that carries its site: the copy it opens, and how a newer one comes in |
+| `kit/app.yml` | What every app's Xcode project has in common |
+| `kit/bin/project <app>` | Makes the Xcode project. It's never checked in |
+| `kit/bin/simulator <app>` | Opens the app in the Simulator, uses it, cuts the signal, and takes pictures |
+| `kit/bin/carry <app>` | Puts the live site's files in an app that carries them. `project` runs it |
+| `kit/bin/keeps-up` | Does such an app take a change from its live site? `simulator` runs it |
+| `kit/test/site-store` | Tests `SiteStore.swift` on any Mac, with no Xcode |
+| `kit/store/push-listing.mjs <app>` | Sends an app's App Store page, `apps/<app>/store/listing.json` and its pictures, to Apple. Without `--write` it only says what would change, and it can't submit an app: that press is Kevin's |
+| `kit/test/store.test.mjs` | Tests every listing and that script, against a stand-in for Apple |
+| `kit/bin/testflight <app>` | Builds, signs and sends it. The top of the file says how signing works and why |
+| `apps/<app>/project.yml` | That app's name, site, permissions and parts |
+| `apps/<app>/App/` | Its icon, colours, and `AppFeatures`: what it does that its page can't |
+| `apps/<app>/Checks/` | What the Simulator run does with it |
+| `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
+
+A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers three in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, and `{ready: …}` says a carried page painted, so its copy is good. The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
+
+## From a change to his phone
+
+1. A pull request that touches `kit/` or an app runs `check.yml` on GitHub's Macs. Its pictures are the run's download, one per app. On a public repo these cost nothing.
+2. Merging it builds the app and sends it to TestFlight by itself (`<app>-testflight.yml`). His phone updates it from there.
+3. `keep-fresh.yml` sends every app again on the 1st of each month, because a TestFlight build stops opening after 90 days.
+
+It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. It's the team's Admin key, the one khglynn/festival-navigator uses too.
+
+## A new app
+
+1. Copy `apps/lift` and keep `project.yml`, `App/Assets.xcassets` and `Checks/`. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. Leave out `RestClock` and what goes with it, and give `AppFeatures.all` an empty list.
+2. Add it to the lists in `check.yml` and `keep-fresh.yml`, and copy `lift-testflight.yml`.
+3. Its record in App Store Connect is made by hand, by Kevin or in his Chrome: register the bundle id, then New App. Then an internal testing group with him in it, set to get every build.
+4. Add its row to the table above.
+5. Its site's half. For an app that carries its site, khglynn/voting-guide has all of it to copy: `scripts/app-release.mjs` (the list of files, at the end of the site's build), `src/native.ts` (what the page does differently in the app), `tests/app.mjs` with `tests/iphone-edges.mjs` (is anything drawn under the clock or the home bar?), `tests/app-shots.mjs` (the App Store pictures), the `apple-app-site-association` file, and the `/privacy` and `/help` pages Apple asks for.
+6. Its App Store page: copy `apps/voting/store/listing.json`, rewrite every line, and run `node --test kit/test/store.test.mjs`.
+
+## What surprised us
+
+These came from Apple's and WebKit's own pages and code. The first and third haven't been seen on a phone or in the Simulator yet: say so here once they have.
+
+- **A service worker only runs in an app** on a site listed under `WKAppBoundDomains`, with `limitsNavigationsToAppBoundDomains` on. That also keeps every other site out of the app's own view, so those open in the browser.
+- **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed.
+- **A lock screen card can't be changed by an app that isn't running.** Lift gives iOS the time the rest ends as the card's stale date, and the card is drawn again then.
+- **`alert()`, `confirm()` and `window.print()` do nothing** in an app's web view, and choosing a photo closes the app unless its `project.yml` says why it wants the camera.
+- **The archive is signed ad hoc** and Apple signs it at the export. Xcode's automatic signing would want a phone registered with Apple.

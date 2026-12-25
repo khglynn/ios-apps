@@ -1,0 +1,47 @@
+#!/bin/bash
+# kit/bin/testflight <app> [--archive-only]: builds the app, signs it and sends it to TestFlight. Needs a Mac with Xcode.
+#
+# No certificate or profile is kept anywhere. The archive is signed "ad hoc" on this machine, because Xcode would otherwise sign
+# it for development, which needs a phone registered with Apple. The export signs it for the store with Apple's own certificate,
+# in Apple's cloud, and makes the app's profiles and the capabilities in them as it goes. For that it takes one key with the
+# Admin role (App Store Connect, Users and Access, Integrations), as three settings:
+#   ASC_KEY_ID  ASC_ISSUER_ID  ASC_KEY_P8 (what's in the .p8 file)
+# The app's record in App Store Connect has to be there already; Apple has no way to make one but by hand.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+NAME="${1:?which app?}" ONLY="${2:-}"
+if [ "$ONLY" != --archive-only ]; then
+  for key in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do [ -n "${!key:-}" ] || { echo "$key isn't set, so nothing was built"; exit 2; }; done
+fi
+PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)"
+SCHEME="$(basename "$PROJECT" .xcodeproj)" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME-testflight"
+rm -rf "$WORK"; mkdir -p "$WORK"
+# Each build's number has to be above the last one's, whichever workflow made it: the day, then the time (UTC).
+BUILD="$(date -u +%y%m%d).$((10#$(date -u +%H%M)))"
+
+echo "== archive $SCHEME, build $BUILD"
+xcodebuild archive -project "$PROJECT" -scheme "$SCHEME" -configuration Release -destination 'generic/platform=iOS' -archivePath "$WORK/app.xcarchive" \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES PROVISIONING_PROFILE_SPECIFIER= CURRENT_PROJECT_VERSION="$BUILD" > "$WORK/archive.log" 2>&1 \
+  || { grep "error:" "$WORK/archive.log" | sort -u | head -40; tail -20 "$WORK/archive.log"; exit 1; }
+# What it asks of iOS has to be in the signature, or it would install and quietly not work.
+codesign -d --entitlements - --xml "$WORK/app.xcarchive/Products/Applications/$SCHEME.app" > "$WORK/signed.plist" 2> /dev/null
+python3 -c '
+import pathlib, plistlib, sys
+asked, signed = (plistlib.loads(p.read_bytes()) if p.exists() and p.stat().st_size else {} for p in map(pathlib.Path, sys.argv[1:]))
+missing = [k for k, v in asked.items() if signed.get(k) != v]
+if missing: sys.exit("not in the archive’s signature: " + ", ".join(missing))
+' "$ROOT/apps/$NAME/Generated/App.entitlements" "$WORK/signed.plist"
+echo "   made, with everything it asks of iOS"
+[ "$ONLY" != --archive-only ] || exit 0
+
+KEY="$WORK/AuthKey_$ASC_KEY_ID.p8"
+trap 'rm -f "$KEY"' EXIT
+( umask 077; printf '%s\n' "$ASC_KEY_P8" > "$KEY" )
+TEAM="$(xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showBuildSettings 2> /dev/null | awk '$1 == "DEVELOPMENT_TEAM" && !seen++ { print $3 }')"
+/usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' -c 'Add :destination string upload' -c 'Add :signingStyle string automatic' \
+  -c "Add :teamID string $TEAM" -c 'Add :manageAppVersionAndBuildNumber bool false' "$WORK/export.plist" > /dev/null
+echo "== sign it and send it"
+xcodebuild -exportArchive -archivePath "$WORK/app.xcarchive" -exportPath "$WORK/export" -exportOptionsPlist "$WORK/export.plist" \
+  -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$WORK/export.log" 2>&1 \
+  || { grep -i "error" "$WORK/export.log" | sort -u | head -40; tail -20 "$WORK/export.log"; exit 1; }
+echo "$SCHEME build $BUILD is with Apple. TestFlight has it once Apple has looked it over, usually within the hour."

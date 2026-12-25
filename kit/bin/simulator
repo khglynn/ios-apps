@@ -1,0 +1,60 @@
+#!/bin/bash
+# kit/bin/simulator <app> [folder]: opens the app in the Simulator, uses it, takes its picture at each step, and does the same
+# with the site out of reach. Then makes the archive a TestFlight build starts from, without a key. Needs a Mac with Xcode, and
+# is written for GitHub's: it puts a line in /etc/hosts to cut the site off, and takes it out again.
+#
+# The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
+# NeverOpened on a phone that hasn't had the app.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
+mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
+PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)" SCHEME="" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME"
+SCHEME="$(basename "$PROJECT" .xcodeproj)"
+rm -rf "$WORK"; mkdir -p "$WORK"
+HOST="$(/usr/libexec/PlistBuddy -c "Print :KHGSite" "$ROOT/apps/$NAME/Generated/App-Info.plist" | sed -E 's|https://([^/]+).*|\1|')"
+
+echo "== $(xcodebuild -version | tr '\n' ' ')"
+# The newest iOS's plain iPhone, which has a Dynamic Island.
+UDID="$(xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+found = [(tuple(map(int, re.findall(r"iOS-(\d+)-(\d+)", os)[0])), d) for os, ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
+newest = max(v for v, _ in found)
+one = min((d for v, d in found if v == newest), key=lambda d: (len(d["name"]), d["name"]))
+print(one["name"], newest, file=sys.stderr); print(one["udid"])')"
+
+echo "== build"
+build() { xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
+build build-for-testing > "$OUT/build.log" 2>&1 || { grep "error:" "$OUT/build.log" | sort -u | head -40; echo "the build failed: $OUT/build.log"; exit 1; }
+grep "\.swift:.*warning:" "$OUT/build.log" | sort -u | head -20 || true
+ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app/Info.plist")"
+xcrun simctl boot "$UDID" 2> /dev/null || true
+xcrun simctl bootstatus "$UDID" -b > /dev/null
+
+AWAY=""
+fresh_names() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; }
+take_away() { printf '127.0.0.1 %s\n::1 %s\n' "$HOST" "$HOST" | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; }
+bring_back() { [ -z "$AWAY" ] || { sudo sed -i '' "/ $HOST\$/d" /etc/hosts; AWAY=""; fresh_names; }; }
+trap bring_back EXIT
+
+FAILED=0
+for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
+  case "$one" in *NoSignal*) [ -n "$AWAY" ] || take_away ;; *) bring_back ;; esac
+  case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
+  echo "== $one"
+  if build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$one.xcresult" > "$OUT/$one.log" 2>&1; then echo "   passed"
+  else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/$one.log" | sort -u | head -10 || true; fi
+  xcrun xcresulttool export attachments --path "$WORK/$one.xcresult" --output-path "$WORK/$one" > /dev/null 2>&1 || true
+  python3 "$ROOT/kit/bin/pictures.py" "$WORK/$one" "$OUT" || true
+done
+bring_back
+
+if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
+  echo "== does it keep up with its site?"
+  "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app" || FAILED=1
+fi
+
+echo "== the archive a TestFlight build starts from"
+"$ROOT/kit/bin/testflight" "$NAME" --archive-only || FAILED=1
+if [ "$FAILED" = 0 ]; then echo "$SCHEME: every check passed. Pictures in $OUT"; else echo "$SCHEME: something failed. Pictures and logs in $OUT"; fi
+exit "$FAILED"

@@ -1,0 +1,15 @@
+.tools/
+.build/
+out/
+# made by kit/bin/project
+*.xcodeproj/
+Generated/
+# brought by kit/bin/carry
+apps/*/site/
+.DS_Store
+*.p8
+*.p12
+*.mobileprovision
+.env*
+node_modules/
+.claude/worktrees/

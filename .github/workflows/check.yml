@@ -1,0 +1,37 @@
+# The apps, opened and used in the Simulator (kit/bin/simulator), whenever something they're made of changes. GitHub's Macs
+# cost nothing for a public repo.
+name: Check
+on:
+  pull_request:
+    paths: ["kit/**", "apps/**", ".github/workflows/check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # What needs no Simulator: the copy of a site an app carries, and the App Store pages.
+  kit:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: kit/test/site-store
+      - run: node --test kit/test/store.test.mjs
+  simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [lift]
+    # A named macOS, so a new Xcode only comes in by a change here.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: kit/bin/simulator ${{ matrix.app }} "$RUNNER_TEMP/pictures"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}
+          path: ${{ runner.temp }}/pictures

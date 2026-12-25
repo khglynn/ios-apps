@@ -1,0 +1,175 @@
+import AudioToolbox
+import Network
+import SwiftUI
+import WebKit
+
+/// The app's one screen: the live site, edge to edge. A change to the site is in the app the next time the page opens, as in a
+/// browser, and the site's own service worker is what opens it with no signal.
+final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+    private lazy var web: WKWebView = {
+        let config = WKWebViewConfiguration()
+        // A service worker runs in an app only on the sites under WKAppBoundDomains, and only with this on. The price is that no
+        // other site can be opened in this view: those go to the browser, or to SignIn.
+        if let carried { carried.prepare(config) } else { config.limitsNavigationsToAppBoundDomains = true }
+        config.allowsInlineMediaPlayback = true
+        config.applicationNameForUserAgent = App.userAgent
+        config.userContentController.add(self, name: "kevinhg")
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = self
+        web.allowsBackForwardNavigationGestures = true
+        web.scrollView.contentInsetAdjustmentBehavior = .never     // the site leaves room for the clock and the home bar itself
+        web.isOpaque = false
+        web.backgroundColor = .ground
+        web.underPageBackgroundColor = .ground
+        #if DEBUG
+        web.isInspectable = true
+        #endif
+        return web
+    }()
+    private let carried = App.carries ? Carried() : nil
+    private let signIn = SignIn()
+    private let network = NWPathMonitor()
+    private var trouble: UIViewController?
+    private var opened = false
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { .default }     // light on dark, dark on light
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .ground
+        fill(with: web)
+        carried?.opened(web)
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in if self?.trouble != nil { self?.load(App.site) } }
+        }
+        network.start(queue: .main)
+    }
+
+    /// The site's front page, or the page of it that opened the app. One already up only moves to the part that's asked for.
+    func open(_ url: URL?) {
+        guard let url, App.isHome(url) else { if !opened { load(App.site) }; return }
+        if opened, let part = url.fragment(), url.path() == App.site.path() {
+            web.callAsyncJavaScript("location.hash = part", arguments: ["part": part], in: nil, in: .page)
+        } else if App.isSignInReturn(url) || url.path() == App.site.path() {
+            load(url)
+        } else if !opened {
+            load(App.site)
+        }
+    }
+    private func load(_ url: URL) {
+        opened = true
+        web.load(URLRequest(url: App.inside(url)))
+    }
+
+    // MARK: Where a tap goes
+
+    func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler decide: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url, let scheme = url.scheme, action.targetFrame?.isMainFrame != false else { return decide(.allow) }
+        if App.isInside(url) {
+            // The site's own page in a new tab: there are no tabs, so it opens here, and a swipe from the edge goes back.
+            if action.targetFrame == nil { decide(.cancel); return load(url) }
+            return decide(.allow)
+        }
+        if ["about", "blob", "data"].contains(scheme) { return decide(.allow) }
+        decide(.cancel)
+        if let page = App.signIn, url.absoluteString.hasPrefix(page), let window = view.window {
+            signIn.begin(url, over: window) { [weak self] in self?.load($0) }
+        } else {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    // MARK: When it doesn't open
+
+    func webView(_ web: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler decide: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
+        let broken = response.isForMainFrame && (response.response as? HTTPURLResponse)?.statusCode ?? 200 >= 500
+        decide(broken ? .cancel : .allow)
+        if broken { show(Trouble(headline: "\(App.name) isn’t answering", words: "That’s not your phone. Try again in a minute.", again: again)) }
+    }
+    func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        // Anything else is a page given up for another one, or a link that went to the browser.
+        let none: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff, .timedOut, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .secureConnectionFailed]
+        guard let code = (error as? URLError)?.code, none.contains(code) else { return }
+        show(Trouble(headline: "No signal yet", words: App.noSignal, again: again))
+    }
+    func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) { show(nil) }
+    /// iOS takes the page's memory back when it needs it, and leaves it blank.
+    func webViewWebContentProcessDidTerminate(_ web: WKWebView) { web.reload() }
+
+    private func again() { load(App.site) }
+    private func show(_ next: Trouble?) {
+        trouble?.view.removeFromSuperview()
+        trouble?.removeFromParent()
+        trouble = next.map(UIHostingController.init)
+        guard let trouble else { return }
+        addChild(trouble)
+        fill(with: trouble.view)
+        trouble.didMove(toParent: self)
+    }
+
+    private func fill(with one: UIView) {
+        one.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(one)
+        NSLayoutConstraint.activate([
+            one.topAnchor.constraint(equalTo: view.topAnchor), one.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            one.leadingAnchor.constraint(equalTo: view.leadingAnchor), one.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+    }
+
+    // MARK: What the page says
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        App.shop?.userContentController(controller, didReceive: message)       // it checks who's asking for itself
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == App.site.host(), let said = message.body as? [String: Any] else { return }
+        if said["buzz"] != nil { Buzz.now() }
+        if said["ready"] != nil { carried?.painted() }
+        if let title = said["print"] as? String { print(title) }
+        AppFeatures.all.forEach { $0.hear(said) }
+    }
+}
+
+extension WebScreen {
+    /// The phone's own print sheet, which can also save a PDF. `window.print()` does nothing in an app.
+    private func print(_ title: String) {
+        let sheet = UIPrintInteractionController.shared, info = UIPrintInfo(dictionary: nil)
+        info.jobName = title
+        sheet.printInfo = info
+        sheet.printFormatter = web.viewPrintFormatter()
+        sheet.present(animated: true)
+    }
+}
+
+/// The phone's own vibration, which a page isn't allowed. The page and a notification can both ask for the same one.
+@MainActor enum Buzz {
+    private static var last = Date.distantPast
+    static func now() {
+        guard Date.now.timeIntervalSince(last) > 2 else { return }
+        last = .now
+        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+    }
+}
+
+/// Nothing to show yet, and why.
+private struct Trouble: View {
+    let headline: String, words: String, again: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Image("Mark").resizable().scaledToFit().frame(width: 68).accessibilityHidden(true)
+            Spacer()
+            Text(headline.uppercased()).font(face(76)).lineSpacing(-10).minimumScaleFactor(0.6).accessibilityLabel(headline).accessibilityAddTraits(.isHeader)
+            Text(words).font(.system(size: 19, weight: .medium)).lineSpacing(5)
+            Spacer()
+            Button(action: again) {
+                Text("TRY AGAIN").font(face(28)).foregroundStyle(Color.ground).frame(maxWidth: .infinity, minHeight: 64).background(Color.accent, in: .capsule)
+            }
+            .accessibilityLabel("Try again")
+        }
+        .foregroundStyle(Color.ink)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(Color.ground, ignoresSafeAreaEdges: .all)
+    }
+    private func face(_ size: CGFloat) -> Font { App.face.map { .custom($0, fixedSize: size) } ?? .system(size: size, weight: .black).width(.condensed) }
+}

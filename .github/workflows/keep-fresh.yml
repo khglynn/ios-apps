@@ -1,0 +1,27 @@
+# A TestFlight build stops opening after 90 days, so every app gets a new one each month.
+name: Keep TestFlight fresh
+on:
+  schedule:
+    - cron: "17 15 1 * *"
+permissions:
+  actions: write
+  contents: read
+jobs:
+  send:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [lift]
+    concurrency:
+      group: testflight-${{ matrix.app }}
+    uses: ./.github/workflows/testflight.yml
+    with:
+      app: ${{ matrix.app }}
+    secrets: inherit
+  # GitHub switches a public repo's schedules off after 60 days with no commits. Switching it on again starts that over.
+  stay-on:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow enable keep-fresh.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

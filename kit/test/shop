@@ -1,0 +1,7 @@
+#!/bin/bash
+# The shop's rules (kit/Shell/Shop.swift) against a made-up Apple, on any Mac: only Apple's command line tools, not Xcode.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+out="$(mktemp -d)"
+swiftc -parse-as-library -o "$out/shop" "$here/../Shell/Shop.swift" "$here/made-up-apple.swift" "$here/shop-rules.swift"
+"$out/shop"
