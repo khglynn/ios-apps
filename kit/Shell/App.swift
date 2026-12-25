@@ -58,7 +58,8 @@ extension Feature { func start() {} }
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        App.shop?.start()
+        // Not under kit/ShopChecks, which runs inside the app and has a shop of its own.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil { App.shop?.start() }
         AppFeatures.all.forEach { $0.start() }
         return true
     }

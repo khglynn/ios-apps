@@ -19,7 +19,9 @@
           "codeOffers": [],
           "displayPrice": "1.11",
           "familyShareable": false,
+          "groupNumber": 3,
           "internalID": "AC6C90D2",
+          "introductoryOffer": null,
           "localizations": [
             {
               "description": "A tip each month. Adds a thank-you line.",
@@ -28,10 +30,8 @@
             }
           ],
           "productID": "com.kevinhg.lift.tip.monthly.small",
-          "referenceName": "Small monthly tip",
-          "groupNumber": 3,
-          "introductoryOffer": null,
           "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Small monthly tip",
           "subscriptionGroupID": "B9FD7A8F",
           "type": "RecurringSubscription",
           "winbackOffers": []
@@ -41,7 +41,9 @@
           "codeOffers": [],
           "displayPrice": "2.22",
           "familyShareable": false,
+          "groupNumber": 2,
           "internalID": "5D1255BF",
+          "introductoryOffer": null,
           "localizations": [
             {
               "description": "A tip each month. Adds a thank-you line.",
@@ -50,10 +52,8 @@
             }
           ],
           "productID": "com.kevinhg.lift.tip.monthly.medium",
-          "referenceName": "Medium monthly tip",
-          "groupNumber": 2,
-          "introductoryOffer": null,
           "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Medium monthly tip",
           "subscriptionGroupID": "B9FD7A8F",
           "type": "RecurringSubscription",
           "winbackOffers": []
@@ -63,7 +63,9 @@
           "codeOffers": [],
           "displayPrice": "3.33",
           "familyShareable": false,
+          "groupNumber": 1,
           "internalID": "FDF3CCB5",
+          "introductoryOffer": null,
           "localizations": [
             {
               "description": "A tip each month. Adds a thank-you line.",
@@ -72,10 +74,8 @@
             }
           ],
           "productID": "com.kevinhg.lift.tip.monthly.large",
-          "referenceName": "Large monthly tip",
-          "groupNumber": 1,
-          "introductoryOffer": null,
           "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Large monthly tip",
           "subscriptionGroupID": "B9FD7A8F",
           "type": "RecurringSubscription",
           "winbackOffers": []
