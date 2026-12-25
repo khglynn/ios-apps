@@ -46,7 +46,8 @@ import XCTest
         await expect("buy", small, "bought")
         XCTAssertEqual(on?["id"] as? String, small)
         await expect("buy", large, "refused owned")
-        for await left in Transaction.unfinished { XCTFail("\(left.unsafePayloadValue.productID) was never finished") }
+        let left = await finished()
+        XCTAssert(left, "it was never finished")
         await ask("look")
         XCTAssertEqual(on?["renews"] as? Bool, true, "Apple's list doesn't have it")
     }
@@ -82,11 +83,12 @@ import XCTest
     func test6_BoughtOnAnotherPhone() async throws {
         try await apple.buyProduct(identifier: large)
         await until("it never came") { self.on?["id"] as? String == self.large }
+        if await finished() { Self.heard += 1 } else { Self.missed += 1 }
     }
 
-    /// Or a listener that hears nothing would pass every check above, by asking.
-    func test7_AppleNearlyAlwaysSaysSoItself() {
-        XCTAssertGreaterThan(Self.saidSo, Self.hadToAsk * 3)
+    /// Asking finds a tip that's on, but only a sale that was heard gets finished. So this is whether the app hears of them at all.
+    func test7_ItHearsOfSalesMadeElsewhere() {
+        XCTAssertGreaterThan(Self.heard, Self.missed)
     }
 
     // MARK: -
@@ -104,17 +106,28 @@ import XCTest
         let got = await ask(what, id)
         XCTAssertEqual(got, want, line: line)
     }
-    /// Waits for Apple to say so. Its test store now and then never does (twice in 200, December 25, 2026: it had the sale and its list
-    /// was right, and nothing came), so then it's asked, as the app asks each time it comes to the front. That has to be right.
+    /// Waits for the page to be told. Apple's test store now and then says nothing (December 25, 2026), so then it's asked, as the app asks
+    /// each time it comes to the front, and that has to be right. A phone that already knew and hadn't told the page is a mistake of ours.
     private func until(_ otherwise: String, line: UInt = #line, _ so: () -> Bool) async {
-        for _ in 0..<100 { if so() { Self.saidSo += 1; return }; try? await Task.sleep(for: .milliseconds(100)) }
-        let told = said.map { one in ["did", "answer", "why", "id"].compactMap { one[$0] as? String }.joined(separator: " ") }.joined(separator: ", "), had = await apples()
+        for _ in 0..<100 { if so() { return }; try? await Task.sleep(for: .milliseconds(100)) }
+        if so() { return }
+        let told = said.map { one in ["did", "answer", "why", "id"].compactMap { one[$0] as? String }.joined(separator: " ") + ((one["monthly"] as? [String: Any]).map { " (on, renews \($0["renews"] ?? "?"))" } ?? "") }.joined(separator: ", ")
+        // The first answer to a look is what the phone remembers, from before Apple is asked.
+        let before = said.count
         await ask("look")
+        let all = said
+        said = Array(all.prefix(before + 1)); let knew = said.count > before && so(); said = all
+        XCTAssertFalse(knew, "\(otherwise): the phone knew, and never told the page. It was told: \(told)", line: line)
+        let had = await apples()
         XCTAssert(so(), "\(otherwise), not on the next look either. \(had). The page was told: \(told)", line: line)
-        Self.hadToAsk += 1
         print("\(otherwise), and the next look had it right. \(had). The page was told: \(told)")
     }
-    private static var saidSo = 0, hadToAsk = 0
+    private static var heard = 0, missed = 0
+    /// Whether Apple has nothing left that the app hasn't finished, within ten seconds.
+    private func finished() async -> Bool {
+        for _ in 0..<100 { if await AppleTill().unfinished().isEmpty { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+        return false
+    }
     /// What Apple's side has when something didn't come, to tell its test store having a bad day from a mistake of ours.
     private func apples() async -> String {
         let made = apple.allTransactions().map { "\($0.productIdentifier)\($0.pendingAskToBuyConfirmation ? " (waiting)" : "")" }

@@ -190,7 +190,7 @@ import Foundation
         else if let until = sale.until, until > monthly?.until ?? now() { kept = Monthly(item: sale.item, since: sale.since, until: until) }
         let new = monthly != had
         guard save() else { return new }
-        await sale.finish()
+        Task { await sale.finish() }                       // Apple can take its time to hear it, and they shouldn't wait to be thanked
         return new
     }
 
