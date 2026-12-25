@@ -6,7 +6,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 
 | App | Site, and its repo | How it opens | At Apple |
 |---|---|---|---|
-| **Lift** (`apps/lift`) | lift.kevinhg.com, khglynn/wkt `site/` | the live site | `com.kevinhg.lift`; its record isn't made yet |
+| **Lift** (`apps/lift`) | lift.kevinhg.com, khglynn/wkt `site/` | the live site | `com.kevinhg.lift`, Apple ID 6851961466 |
 | **The Voting App** (`apps/voting`; in no workflow yet, because it builds once its site lists its files) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
@@ -23,21 +23,25 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 |---|---|
 | `kit/Shell/` | The app itself, in Swift, with nothing from npm. `App.swift` is what makes each one itself, `WebScreen.swift` the one screen and where taps go, `SignIn.swift` signing in on somebody else's site |
 | `kit/Shell/Carried.swift`, `SiteStore.swift` | For an app that carries its site: the copy it opens, and how a newer one comes in |
+| `kit/Shell/Shop.swift`, `ShopDoor.swift`, `AppleTill.swift`, `tips.js` | The monthly tip every app can take, and the sheet for it. `kit/SHOP.md` is all about it |
+| `kit/ShopChecks/` | The tip against Apple's own test store, in the Simulator |
 | `kit/app.yml` | What every app's Xcode project has in common |
 | `kit/bin/project <app>` | Makes the Xcode project. It's never checked in |
 | `kit/bin/simulator <app>` | Opens the app in the Simulator, uses it, cuts the signal, and takes pictures |
 | `kit/bin/carry <app>` | Puts the live site's files in an app that carries them. `project` runs it |
 | `kit/bin/keeps-up` | Does such an app take a change from its live site? `simulator` runs it |
 | `kit/test/site-store` | Tests `SiteStore.swift` on any Mac, with no Xcode |
+| `kit/test/shop`, `tips`, `products.test.mjs` | Test the tip, the same way |
+| `kit/test/types [app ...]` | Checks an app's Swift against Apple's frameworks on any Mac, with no Xcode. It builds nothing |
 | `kit/store/push-listing.mjs <app>` | Sends an app's App Store page, `apps/<app>/store/listing.json` and its pictures, to Apple. Without `--write` it only says what would change, and it can't submit an app: that press is Kevin's |
 | `kit/test/store.test.mjs` | Tests every listing and that script, against a stand-in for Apple |
 | `kit/bin/testflight <app>` | Builds, signs and sends it. The top of the file says how signing works and why |
 | `apps/<app>/project.yml` | That app's name, site, permissions and parts |
-| `apps/<app>/App/` | Its icon, colours, and `AppFeatures`: what it does that its page can't |
+| `apps/<app>/App/` | Its icon, colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
 | `apps/<app>/Checks/` | What the Simulator run does with it |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
-A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers three in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, and `{ready: …}` says a carried page painted, so its copy is good. The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
+A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
 
 ## From a change to his phone
 
@@ -49,7 +53,7 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 
 ## A new app
 
-1. Copy `apps/lift` and keep `project.yml`, `App/Assets.xcassets` and `Checks/`. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. Leave out `RestClock` and what goes with it, and give `AppFeatures.all` an empty list.
+1. Copy `apps/lift` and keep `project.yml`, `App/Assets.xcassets` and `Checks/`. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. Leave out `RestClock` and what goes with it, and give `AppFeatures.all` an empty list. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
 2. Add it to the lists in `check.yml` and `keep-fresh.yml`, and copy `lift-testflight.yml`.
 3. Its record in App Store Connect is made by hand, by Kevin or in his Chrome: register the bundle id, then New App. Then an internal testing group with him in it, set to get every build.
 4. Add its row to the table above.
