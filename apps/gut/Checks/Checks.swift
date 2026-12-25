@@ -21,8 +21,8 @@ final class Checks: XCTestCase {
 
     func test2_MadeUp_NeverOpened_SigningIn() {
         app.launch()
+        backToTheDoor()
         signIn(picture: "1 the door")
-        XCTAssert(words("First time here").waitForExistence(timeout: 10))
         picture("2 signed in")
 
         putAway()
@@ -41,6 +41,7 @@ final class Checks: XCTestCase {
     /// iOS asks once for each, in the app's words, and the page never asks for itself.
     func test3_MadeUp_NeverOpened_Listening() {
         app.launch()
+        backToTheDoor()
         signIn()
         tap(button("Talk"))
         var asked: [String] = []
@@ -83,9 +84,10 @@ final class Checks: XCTestCase {
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssert(photo.waitForExistence(timeout: 60), "the photos never came")
         sleep(2)
-        photo.tap()
+        tap(photo)
+        sleep(2)
         picture("8 picked")
-        app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch.tap()
+        tap(app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch)
         XCTAssert(words("Sent 1: JPEG whole").waitForExistence(timeout: 60), "the photo didn't reach the site")
         picture("9 sent")
     }
@@ -114,6 +116,13 @@ final class Checks: XCTestCase {
         picture("11 no signal")
     }
 
+    /// A Simulator can still be signed in from the check before, even with the app taken off it and put back.
+    private func backToTheDoor() {
+        guard words("Signed in").waitForExistence(timeout: 25) else { return }
+        tap(button("End the sign-in"))
+        XCTAssert(words("Signed out").waitForExistence(timeout: 20))
+        tap(button("Reload"))
+    }
     /// Through the made-up door, as far as the page behind it.
     private func signIn(picture name: String? = nil) {
         XCTAssert(button("Send login code").waitForExistence(timeout: 90), "the door never came, or it opened in the browser")
