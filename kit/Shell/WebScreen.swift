@@ -5,7 +5,7 @@ import WebKit
 
 /// The app's one screen: the live site, edge to edge. A change to the site is in the app the next time the page opens, as in a
 /// browser, and the site's own service worker is what opens it with no signal.
-final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private lazy var web: WKWebView = {
         let config = WKWebViewConfiguration()
         // A service worker runs in an app only on the sites under WKAppBoundDomains, and only with this on. The price is that no
@@ -17,6 +17,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
         App.shop?.dress(config.userContentController)
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.contentInsetAdjustmentBehavior = .never     // the site leaves room for the clock and the home bar itself
         web.isOpaque = false
@@ -29,6 +30,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
     }()
     private let carried = App.carries ? Carried() : nil
     private let signIn = SignIn()
+    private let files = Files()
     private let network = NWPathMonitor()
     private var trouble: UIViewController?
     private var opened = false
@@ -67,19 +69,38 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
 
     func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler decide: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, let scheme = url.scheme, action.targetFrame?.isMainFrame != false else { return decide(.allow) }
+        if action.shouldPerformDownload { return decide(.download) }
         if App.isInside(url) {
             // The site's own page in a new tab: there are no tabs, so it opens here, and a swipe from the edge goes back.
             if action.targetFrame == nil { decide(.cancel); return load(url) }
             return decide(.allow)
         }
-        if ["about", "blob", "data"].contains(scheme) { return decide(.allow) }
+        if App.isDoor(url) || ["about", "blob", "data"].contains(scheme) { return decide(.allow) }
         decide(.cancel)
+        // Another company's sign-in, from the door. Google's refuses an app's own web view, and done in the browser it lets the
+        // browser in, not the app.
+        if let here = web.url, App.isDoor(here) { return say("That one only works in a browser", "Type your email here and use the code it sends you.") }
         if let page = App.signIn, url.absoluteString.hasPrefix(page), let window = view.window {
             signIn.begin(url, over: window) { [weak self] in self?.load($0) }
         } else {
             UIApplication.shared.open(url)
         }
     }
+
+    private func say(_ headline: String, _ words: String) {
+        let alert = UIAlertController(title: headline, message: words, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
+
+    /// The page wants to listen, or to use the camera live. iOS asks for the app, once and in the words of its project.yml; without
+    /// this the page would ask again, in an address's name, each time it opened. (Taking a photo for a form needs nothing here.)
+    func webView(_ web: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler decide: @escaping @MainActor (WKPermissionDecision) -> Void) {
+        decide(frame.isMainFrame && origin.host == App.site.host() ? .grant : .deny)
+    }
+
+    /// A file the page hands over: there's no downloads folder here, so the share sheet asks where it goes.
+    func webView(_ web: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { files.take(download, over: self) }
 
     // MARK: When it doesn't open
 
@@ -94,7 +115,11 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
         guard let code = (error as? URLError)?.code, none.contains(code) else { return }
         show(Trouble(headline: "No signal yet", words: App.noSignal, again: again))
     }
-    func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) { show(nil) }
+    func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) {
+        show(nil)
+        // The site leaves room for the clock itself. The door doesn't know there is one.
+        web.scrollView.contentInsetAdjustmentBehavior = web.url.map(App.isDoor) == true ? .always : .never
+    }
     /// iOS takes the page's memory back when it needs it, and leaves it blank.
     func webViewWebContentProcessDidTerminate(_ web: WKWebView) { web.reload() }
 

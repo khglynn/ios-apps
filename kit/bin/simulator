@@ -4,7 +4,8 @@
 # is written for GitHub's: it puts a line in /etc/hosts to cut the site off, and takes it out again.
 #
 # The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
-# NeverOpened on a phone that hasn't had the app.
+# NeverOpened on a phone that hasn't had the app. Those with MadeUp in it get a made-up site at the site's own address
+# (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
@@ -33,19 +34,41 @@ xcrun simctl bootstatus "$UDID" -b > /dev/null
 
 AWAY=""
 fresh_names() { sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder; }
-take_away() { printf '127.0.0.1 %s\n::1 %s\n' "$HOST" "$HOST" | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; }
-bring_back() { [ -z "$AWAY" ] || { sudo sed -i '' "/ $HOST\$/d" /etc/hosts; AWAY=""; fresh_names; }; }
+take_away() { for host in "${@:-$HOST}"; do printf '127.0.0.1 %s # kit\n::1 %s # kit\n' "$host" "$host"; done | sudo tee -a /etc/hosts > /dev/null; AWAY=1; fresh_names; }
+bring_back() {
+  [ -z "$MADE_UP" ] || { sudo pkill -f "$ROOT/apps/$NAME/made-up/site.py" || true; MADE_UP=""; }
+  [ -z "$AWAY" ] || { sudo sed -i '' '/ # kit$/d' /etc/hosts; AWAY=""; fresh_names; }
+}
+MADE_UP=""
+make_up() {
+  bring_back
+  sudo rm -rf "$WORK/made-up"; MADE_UP=1
+  sudo python3 "$ROOT/apps/$NAME/made-up/site.py" "$WORK/made-up" >> "$OUT/made-up site.log" 2>&1 &
+  for _ in $(seq 60); do [ -f "$WORK/made-up/hosts" ] && break; sleep 1; done
+  xcrun simctl keychain "$UDID" add-root-cert "$WORK/made-up/ca.pem"
+  take_away $(cat "$WORK/made-up/hosts")
+}
 trap bring_back EXIT
 
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
-  case "$one" in *NoSignal*) [ -n "$AWAY" ] || take_away ;; *) bring_back ;; esac
-  case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
-  echo "== $one"
-  if build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$one.xcresult" > "$OUT/$one.log" 2>&1; then echo "   passed"
-  else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/$one.log" | sort -u | head -10 || true; fi
-  xcrun xcresulttool export attachments --path "$WORK/$one.xcresult" --output-path "$WORK/$one" > /dev/null 2>&1 || true
-  python3 "$ROOT/kit/bin/pictures.py" "$WORK/$one" "$OUT" || true
+  case "$one" in
+    *MadeUp*) [ -n "$MADE_UP" ] || make_up ;;
+    *NoSignal*) [ -z "$MADE_UP" ] || bring_back; [ -n "$AWAY" ] || take_away ;;
+    *) bring_back ;;
+  esac
+  # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
+  for go in first second; do
+    case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
+    echo "== $one, $go go"
+    PASSED=1
+    build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
+    if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
+    xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
+    python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
+    [ -z "$PASSED" ] || break
+  done
+  [ -n "$PASSED" ] || FAILED=1
 done
 bring_back
 

@@ -10,8 +10,8 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const APPS = readdirSync(`${ROOT}/apps`).filter((app) => existsSync(`${ROOT}/apps/${app}/App/products.json`));
 const SIZES = ['small', 'medium', 'large'];
 
-test('all five apps sell the same three tips', () => {
-  assert.deepEqual(APPS.sort(), ['eachie', 'festival', 'gut', 'lift', 'voting']);
+test('every app that takes a tip sells the same three', () => {
+  assert.deepEqual(APPS.sort(), ['eachie', 'festival', 'lift', 'voting']);          // Gut is only for him
   const shape = (app) => products(app).products.map(({ id, ...rest }) => ({ ...rest, id: id.replace(`.${app}.`, '.') }));
   for (const app of APPS) assert.deepEqual(shape(app), shape('lift'), app);
 });
