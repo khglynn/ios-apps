@@ -53,7 +53,7 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 
 ## A new app
 
-1. Copy `apps/lift` and keep `project.yml`, `App/Assets.xcassets` and `Checks/`. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. Leave out `RestClock` and what goes with it, and give `AppFeatures.all` an empty list. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
+1. Copy `apps/lift` and keep `project.yml`, `App/Assets.xcassets` and `Checks/`. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. Leave out `RestBell`, and give `AppFeatures.all` an empty list. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
 2. Add it to the lists in `check.yml` and `keep-fresh.yml`, and copy `lift-testflight.yml`.
 3. Its record in App Store Connect is made by hand, by Kevin or in his Chrome: register the bundle id, then New App. Then an internal testing group with him in it, set to get every build.
 4. Add its row to the table above.
@@ -65,7 +65,7 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 These came from Apple's and WebKit's own pages and code. The first and third haven't been seen on a phone or in the Simulator yet: say so here once they have.
 
 - **A service worker only runs in an app** on a site listed under `WKAppBoundDomains`, with `limitsNavigationsToAppBoundDomains` on. That also keeps every other site out of the app's own view, so those open in the browser.
-- **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed.
-- **A lock screen card can't be changed by an app that isn't running.** Lift gives iOS the time the rest ends as the card's stale date, and the card is drawn again then.
+- **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed. No app uses this yet: Lift leaves Connect Hevy out until Hevy has approved it.
+- **A lock screen card can't be changed by an app that isn't running.** Lift's first build has none: a notification rings when the rest is over. A card would take the time the rest ends as its stale date, and be drawn again then (one is in this repo's first commit).
 - **`alert()`, `confirm()` and `window.print()` do nothing** in an app's web view, and choosing a photo closes the app unless its `project.yml` says why it wants the camera.
 - **The archive is signed ad hoc** and Apple signs it at the export. Xcode's automatic signing would want a phone registered with Apple.
