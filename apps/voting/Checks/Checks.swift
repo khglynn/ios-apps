@@ -2,8 +2,8 @@ import StoreKitTest
 import XCTest
 
 /// The voting guide opened and used, in the Simulator. kit/bin/simulator runs these in order: the site can't be reached for the
-/// ones named NoSignal, and NeverOpened is a phone that never had the app. They go by what a person sees, and nothing here is
-/// about one election, so a new one on the site doesn't break them.
+/// ones named NoSignal, and NeverOpened is a phone that never had the app. They go by what a person sees. The second makes
+/// its picks the way a ballot with results offers it; before the next election that's Edit, on the ballot's own first line.
 final class Checks: XCTestCase {
     private let app = XCUIApplication()
     override func setUp() { continueAfterFailure = false }
@@ -17,7 +17,7 @@ final class Checks: XCTestCase {
         // src/views/shelf.ts). No tip is for sale in this phone, and the sheet has to make sense without one.
         tap(words("Say thanks"))
         XCTAssert(words("Send the guide to a friend").waitForExistence(timeout: 10), "Say thanks didn't open")
-        XCTAssertFalse(words("Buy Kevin a coffee").exists, "the coffee link is in the app")
+        XCTAssertFalse(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'coffee'")).firstMatch.exists, "the coffee link is in the app")
         sleep(1)
         picture("2 say thanks")
     }
@@ -78,6 +78,9 @@ final class Checks: XCTestCase {
         picture("11 the tip")
         tap(words("Small monthly tip"))
         XCTAssert(words("Thank you for the coffee").waitForExistence(timeout: 30), "a tip was left and nothing said thanks")
+        // The app has heard back from Apple, and lets go of the buttons.
+        XCTAssert(words("It’s on from today").waitForExistence(timeout: 30), "the purchase never came back")
+        XCTAssert(app.webViews.buttons["Change or stop it"].firstMatch.isEnabled, "no way to change or stop it")
         sleep(1)
         picture("12 thanks")
         store.clearTransactions()
