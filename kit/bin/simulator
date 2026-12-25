@@ -5,8 +5,8 @@
 #
 # The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
 # NeverOpened on a phone that hasn't had the app. Those with Store in the name leave a tip in Xcode's test store (SKTestSession, with
-# the app's store/Products.storekit in its Checks), which doesn't answer a run like this one on iOS 26.5: every call fails with
-# SKInternalErrorDomain 3. So they get the newest iOS before it. Try 26.5's successor here when it comes.
+# the app's store/Products.storekit in its Checks), which answers a run like this one on iOS 26.2 and not on 26.4 or 26.5, where
+# every call fails with SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
@@ -49,7 +49,7 @@ trap bring_back EXIT
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
   case "$one" in *NoSignal*) [ -n "$AWAY" ] || take_away ;; *) bring_back ;; esac
-  case "$one" in *Store*) use "$(phone 26.5)" ;; *) use "$MAIN" ;; esac
+  case "$one" in *Store*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
   case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
   echo "== $one"
   if build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$one.xcresult" > "$OUT/$one.log" 2>&1; then echo "   passed"
