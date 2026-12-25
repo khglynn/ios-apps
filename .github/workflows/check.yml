@@ -29,6 +29,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # TEMPORARY, until khglynn/voting-guide#176 is live: the site's branch instead of the live site.
+      - uses: actions/checkout@v7
+        with: { repository: khglynn/voting-guide, ref: app-monthly-tip, path: .site }
+      - run: cd .site && npm ci --silent && npm run build && echo "CARRY_FROM=$PWD/dist" >> "$GITHUB_ENV"
       - run: kit/bin/simulator ${{ matrix.app }} "$RUNNER_TEMP/pictures"
       - if: always()
         uses: actions/upload-artifact@v7
