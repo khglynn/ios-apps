@@ -210,6 +210,15 @@ func at(_ date: Date) -> Double { date.timeIntervalSince1970 * 1000 }
         check("even if Apple's one telling was missed", l.allFinished)
         let odd = await p.apple.elsewhere("from.a.newer.version"); await p.settle(); await p.ask("look")
         check("something only a newer version sells is left with Apple", !p.apple.made[odd].finished && p.on?["id"] as? String != "from.a.newer.version")
+        // Apple can take its time to hear that a sale is finished. Nobody waits for that.
+        let s = Phone("stuck"); await s.ask("look"); s.apple.stuck = true
+        let paying = Task { await s.ask("buy", "small") }; await s.settle(); await s.settle()
+        check("Apple is slow to finish what they bought: they're thanked, and nothing is left busy", s.on != nil && s.said.last { $0["did"] as? String == "buy" }?["answer"] as? String == "bought", s.news.joined(separator: ", "))
+        paying.cancel()
+        let w = Phone("stuck-elsewhere"); await w.ask("look"); w.apple.stuck = true
+        let coming = Task { await w.apple.elsewhere("small") }; await w.settle(); await w.settle()
+        check("nor what came from somewhere else", w.on != nil && w.news.contains("came small"), "\(w.news)")
+        coming.cancel()
         let q = Phone("new-phone", apple: MadeUpApple(["small": ("$1.11", true)])); _ = q.apple.make("small"); q.apple.made[0].finished = true
         await q.ask("look")
         check("a new phone knows without being asked to restore", q.on?["id"] as? String == "small" && !q.apple.sheets.contains("password"))

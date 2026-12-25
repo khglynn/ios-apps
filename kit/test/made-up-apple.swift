@@ -23,6 +23,8 @@ import Foundation
     var behind = false
     /// Every sheet it put up, and every password it asked for, in order.
     var sheets: [String] = []
+    /// It never answers when it's told a sale is finished.
+    var stuck = false
     /// What Shop had done by the time each sale was finished.
     var atFinish: [Bool] = [], honoured: (String) -> Bool = { _ in true }
     private var hears: ((Sale) async -> Void)?, watches: (() async -> Void)?, held: [CheckedContinuation<Void, Never>] = []
@@ -91,6 +93,6 @@ import Foundation
     }
     private func sale(_ at: Int) -> Sale {
         let one = made[at]
-        return Sale(number: one.number, item: one.item, takenBack: one.back, since: one.since, until: one.until) { self.made[at].finished = true; self.atFinish.append(self.honoured(one.item)) }
+        return Sale(number: one.number, item: one.item, takenBack: one.back, since: one.since, until: one.until) { if self.stuck { return await withCheckedContinuation { self.held.append($0) } }; self.made[at].finished = true; self.atFinish.append(self.honoured(one.item)) }
     }
 }

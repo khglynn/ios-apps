@@ -97,7 +97,10 @@ if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
   echo "== what it sells, against Apple's own test store"
   use "$(phone 26.4)"
   # Three times over: a check that leans on what the one before it left behind passes once by luck.
-  if build test-without-building -only-testing:ShopChecks -test-iterations 3 > "$OUT/shop.log" 2>&1; then echo "   passed"
+  shop() { build test-without-building -only-testing:ShopChecks -test-iterations 3 > "$OUT/$1" 2>&1; }
+  # Now and then Xcode's test store signs with a certificate of its own that has run out, and the app is right to refuse the sale.
+  if shop shop.log || { grep -q "“StoreKit Testing in Xcode” certificate is expired" "$OUT/shop.log" && echo "   Xcode's own test certificate had run out, so once more" && mv "$OUT/shop.log" "$OUT/shop, first go.log" && shop shop.log; }; then
+    echo "   passed"; grep "the next look had it right" "$OUT/shop.log" | cut -c1-600 || true
   else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/shop.log" | sort -u | head -20 || true; fi
 fi
 
