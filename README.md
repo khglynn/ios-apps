@@ -8,14 +8,17 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 |---|---|---|---|
 | **Lift** (`apps/lift`) | lift.kevinhg.com, khglynn/wkt `site/` | the live site | `com.kevinhg.lift`; its record isn't made yet |
 | **The Voting App** (`apps/voting`; in no workflow yet, because it builds once its site lists its files) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
+| **Gut Diary** (`apps/gut`) | none: it's all in the app. Its pages aren't public yet | carries its own pages, and never looks for newer ones | `com.kevinhg.gut`; not registered yet |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.
 
-## The two ways an app opens
+## The ways an app opens
 
 - **The live site** (Lift). The app's page is the site's own address, so sign-ins, saves and links work as they do in a browser. No signal is the site's own service worker's job, after one open with signal. Pick this when the site has sign-ins or saves tied to its address.
 - **Carrying the site** (`KHGCarries: true` in `project.yml`). The site ships inside the app, so even the very first open works with no signal. The app asks the live site for its list of files (`/app/release.json`, which the site's own build writes), fetches what changed, checks each file, and uses the new copy when someone next opens it. Pick this for a site whose pages stand alone, or one people need in a place with no signal.
+
+- **Carrying pages that have no site** (`KHGLive: false` beside it). The app is all there is, and it changes only with a new build. `CARRY_FROM=<folder>` says where its pages are; without that it gets the plain ones in its `stand-in/`, which is how this repo builds an app whose pages can't be public. `kit/bin/testflight` won't send a stand-in to anyone.
 
 ## What's here
 
@@ -37,7 +40,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `apps/<app>/Checks/` | What the Simulator run does with it |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
-A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers three in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, and `{ready: …}` says a carried page painted, so its copy is good. The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
+A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{forget: …}` throws away the app's spare copy of what a carried page saved, for a page that has just deleted it. The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
 
 ## From a change to his phone
 

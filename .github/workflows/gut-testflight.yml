@@ -1,0 +1,14 @@
+# Gut Diary to TestFlight, by hand. It needs two things a merge can't give it: its record at Apple, and GUT_PAGES_KEY, the key
+# that reads its pages (testflight.yml). Once both are there, copy lift-testflight.yml's `push` part, and add gut to keep-fresh.yml.
+name: Gut Diary to TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight-gut
+jobs:
+  send:
+    uses: ./.github/workflows/testflight.yml
+    with: { app: gut }
+    secrets: inherit

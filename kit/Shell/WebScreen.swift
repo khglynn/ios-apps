@@ -125,6 +125,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKScriptMessageHa
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == App.site.host(), let said = message.body as? [String: Any] else { return }
         if said["buzz"] != nil { Buzz.now() }
         if said["ready"] != nil { carried?.painted() }
+        if said["forget"] != nil { carried?.forget() }
         if let title = said["print"] as? String { print(title) }
         AppFeatures.all.forEach { $0.hear(said) }
     }

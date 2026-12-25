@@ -13,6 +13,9 @@ NAME="${1:?which app?}" ONLY="${2:-}"
 if [ "$ONLY" != --archive-only ]; then
   for key in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do [ -n "${!key:-}" ] || { echo "$key isn't set, so nothing was built"; exit 2; }; done
 fi
+if [ "$ONLY" != --archive-only ] && [ -z "${CARRY_FROM:-}" ] && grep -qE '^ *KHGLive: false' "$ROOT/apps/$NAME/project.yml"; then
+  echo "$NAME's own pages aren't in this repo, and nobody should be sent the plain ones. Say where they are: CARRY_FROM=<folder>"; exit 2
+fi
 PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)"
 SCHEME="$(basename "$PROJECT" .xcodeproj)" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME-testflight"
 rm -rf "$WORK"; mkdir -p "$WORK"

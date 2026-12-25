@@ -49,7 +49,7 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
 done
 bring_back
 
-if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
+if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml" && ! grep -qE '^ *KHGLive: false' "$ROOT/apps/$NAME/project.yml"; then
   echo "== does it keep up with its site?"
   "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app" || FAILED=1
 fi

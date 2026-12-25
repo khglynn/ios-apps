@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Gut Diary</title>
+<!-- What's in Gut Diary when it's built without its own pages (project.yml). It keeps a line on the phone and asks the app for the
+     same things those pages do, so a Check run of this is a check of the app. -->
+<style>
+  body { margin: 0; padding: calc(env(safe-area-inset-top) + 24px) 20px; font: 17px/1.45 -apple-system, sans-serif; background: light-dark(#e9f3d2, #17121f); color: light-dark(#1b1524, #eef5dc) }
+  textarea, button { box-sizing: border-box; width: 100%; min-height: 48px; margin: 8px 0; padding: 12px; font: inherit; color: inherit; background: light-dark(#f7fbeb, #241c36); border: 1.5px solid; border-radius: 14px }
+</style>
+<h1>Gut Diary</h1>
+<p>This build has a plain page in place of the diary’s own.</p>
+<textarea id="words" aria-label="How today went" rows="3"></textarea>
+<button id="keep">Keep it</button>
+<p id="kept" role="status"></p>
+<button id="copy">Keep a copy</button>
+<button id="wipe">Delete it all</button>
+<p id="phone"></p>
+<div class="tip-row"><tip-jar></tip-jar></div>
+<script>
+  const KEY = 'gut-diary', at = (id) => document.getElementById(id), door = window.webkit?.messageHandlers?.kevinhg;
+  const tell = (said) => door?.postMessage(said);
+  const draw = () => { const kept = JSON.parse(localStorage.getItem(KEY) ?? '[]'); at('kept').textContent = kept.length ? `Kept: ${kept.join(', ')}` : 'Nothing kept yet'; return kept; };
+  at('keep').onclick = () => { localStorage.setItem(KEY, JSON.stringify([...draw(), at('words').value])); at('words').value = ''; at('words').blur(); draw(); };
+  at('copy').onclick = () => tell({ copy: { name: 'gut-diary.json', text: JSON.stringify(draw()) } });
+  at('wipe').onclick = () => { localStorage.setItem(KEY, '[]'); tell({ forget: true }); draw(); };
+  addEventListener('kevinhg:copy', ({ detail }) => { at('kept').textContent = detail.done ? 'The copy went' : 'No copy made'; });
+  addEventListener('kevinhg:phone', ({ detail }) => { at('phone').textContent = detail.backedUp ? 'This phone backs it up' : 'Not in this phone’s backup'; });
+  draw();
+  tell({ phone: true });
+  tell({ ready: true });
+</script>
+</html>

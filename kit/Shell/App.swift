@@ -15,6 +15,8 @@ enum App {
 
     /// Ships the site inside it (Carried.swift), instead of opening the live one.
     static let carries = info["KHGCarries"] as? Bool ?? false
+    /// There's a live site to keep the carried copy in step with. An app that is all there is to it (KHGLive: false) never looks for one.
+    static let live = info["KHGLive"] as? Bool ?? true
     /// Where this app's page is: the live site, or the copy it carries.
     static let home = carries ? URL(string: "\(Carried.scheme)://\(site.host()!)/")! : site
     /// The site a carried copy is kept in step with. A Simulator check can name another (KHG_SITE), a build someone installs can't.
