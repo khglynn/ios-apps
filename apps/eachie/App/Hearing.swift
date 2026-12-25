@@ -13,6 +13,8 @@ import UIKit
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var quiet: Task<Void, Never>?
+    /// Any words yet, this time.
+    private var heard = false
     /// Goes up each time, so the last words of one question can't land in the next.
     private var turn = 0
 
@@ -60,13 +62,19 @@ import UIKit
             try engine.start()
         } catch { return none() }
         self.request = request
+        heard = false
         waitFor(Self.start, mine)
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             let words = result?.bestTranscription.formattedString, over = result?.isFinal == true || error != nil
             Task { @MainActor in
                 guard let self, mine == self.turn else { return }
-                if let words, !words.isEmpty { self.tell(["words": words]); if self.request != nil { self.waitFor(Self.pause, mine) } }
-                if over { self.stop(); self.turn += 1; self.tell(["done": true]) }
+                if let words, !words.isEmpty { self.heard = true; self.tell(["words": words]); if self.request != nil { self.waitFor(Self.pause, mine) } }
+                guard over else { return }
+                // It gave up while they could still have been talking, so they're told. Silence isn't that: `finish` ends those.
+                let gaveUp = self.request != nil && !self.heard
+                self.stop()
+                self.turn += 1
+                self.tell(gaveUp ? ["done": true, "trouble": "none"] : ["done": true])
             }
         }
     }
@@ -78,9 +86,9 @@ import UIKit
     /// The microphone goes off now. The last words can take a moment more, and `done` comes after them.
     private func finish() {
         guard request != nil else {
-            // Not listening yet: iOS is still asking, or nothing had begun.
+            // Not listening yet: iOS is still asking, or nothing had begun. The page is told all the same, or it waits for ever.
             turn += 1
-            return
+            return tell(["done": true])
         }
         let mine = turn
         stop()

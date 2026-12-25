@@ -1,4 +1,3 @@
-import StoreKitTest
 import XCTest
 
 /// Eachie opened and used, in the Simulator. kit/bin/simulator runs these in order: eachie.ai can't be reached for the ones named
@@ -84,27 +83,17 @@ final class Checks: XCTestCase {
         XCTAssert(words("Six to two").waitForExistence(timeout: 10), "an old answer didn't open")
     }
 
-    func test5_SettingsAndATip() throws {
-        // Xcode's own test store, in place of Apple's: the same three tips, with made-up amounts (kit/store/products.mjs).
-        let store = try SKTestSession(configurationFileNamed: "Products")
-        store.disableDialogs = true
-        store.clearTransactions()
+    /// No tip is for sale in this phone (kit/ShopChecks sells one), and Settings has to make sense without it.
+    func test5_Settings() {
         open(madeUp: false)
         tap(button("Settings"))
         XCTAssert(words("Who sees your questions").waitForExistence(timeout: 10), "Settings didn't open")
-        let tip = button("Leave a monthly tip")
-        let sells = tip.waitForExistence(timeout: 20)
         sleep(1)
         picture("14 settings")
-        XCTAssert(sells, "no tip to leave: did the test store answer?")
-        tap(tip)
-        XCTAssert(words("doesn’t buy more questions").waitForExistence(timeout: 10), "the tip's sheet never came")
+        tap(words("Who sees your questions"))
+        XCTAssert(words("OpenRouter").waitForExistence(timeout: 10), "it doesn't say who sees them")
         sleep(1)
-        picture("15 the tip")
-        tap(words("Small monthly tip"))
-        XCTAssert(words("Thank you").waitForExistence(timeout: 30), "a tip was left and nothing said thanks")
-        sleep(2)
-        picture("16 thanks")
+        picture("15 who sees them")
     }
 
     /// The real eachie.ai, from inside the app: what they asked has to go from the server too.
@@ -115,12 +104,12 @@ final class Checks: XCTestCase {
         tap(button("Delete it all"))
         XCTAssert(words("Deleted, here and on Eachie’s server").waitForExistence(timeout: 30), "the app can't reach eachie.ai")
         sleep(1)
-        picture("17 deleted")
+        picture("16 deleted")
     }
 
     func test7_NoSignal_NeverOpenedBefore() {
         open(madeUp: false)
-        picture("18 first open with no signal")
+        picture("17 first open with no signal")
     }
 
     private func open(madeUp: Bool) {

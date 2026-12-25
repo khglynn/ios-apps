@@ -22,7 +22,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Turns what you say into a question you can read before you send it.
   Checks:
     templates: [Checks]
-    sources: [Checks, { path: store/Products.storekit, buildPhase: resources }]     # Xcode's test store, for the monthly tip
+    sources: [Checks]
     dependencies: [{ target: Eachie }]
   ShopChecks:
     templates: [ShopChecks]
