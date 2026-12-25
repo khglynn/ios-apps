@@ -4,7 +4,7 @@ name: The Voting App to TestFlight
 on:
   push:
     branches: [main]
-    paths: ["kit/**", "apps/voting/**", "!apps/voting/store/**"]
+    paths: ["kit/**", "apps/voting/**", "!kit/**/*.md", "!kit/test/**", "!kit/ShopChecks/**", "!kit/bin/simulator", "!kit/bin/pictures.py", "!apps/voting/Checks/**", "!apps/voting/store/**"]
   workflow_dispatch:
 permissions:
   contents: read

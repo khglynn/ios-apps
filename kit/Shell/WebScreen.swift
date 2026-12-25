@@ -147,7 +147,9 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         App.shop?.userContentController(controller, didReceive: message)       // it checks who's asking for itself
-        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == App.site.host(), let said = message.body as? [String: Any] else { return }
+        let from = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, from.protocol == App.home.scheme, from.host == App.home.host(), from.port == App.home.port ?? 0,
+              let said = message.body as? [String: Any] else { return }
         if said["buzz"] != nil { Buzz.now() }
         if said["ready"] != nil { carried?.painted() }
         if let title = said["print"] as? String { print(title) }

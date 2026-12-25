@@ -4,7 +4,7 @@ name: Gut to TestFlight
 on:
   push:
     branches: [main]
-    paths: ["kit/**", "apps/gut/**"]
+    paths: ["kit/**", "apps/gut/**", "!kit/**/*.md", "!kit/test/**", "!kit/ShopChecks/**", "!kit/bin/simulator", "!kit/bin/pictures.py", "!apps/gut/Checks/**"]
   workflow_dispatch:
 permissions:
   contents: read
