@@ -9,6 +9,7 @@
 # SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4, and so does OutLoud: speech recognition
 # is said not to start on those either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up
 # site at the site's own address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
+# The last step is every app's: its icon on the Home Screen (kit/Checks).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
@@ -39,7 +40,15 @@ echo "== build"
 build() { xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
 build build-for-testing > "$OUT/build.log" 2>&1 || { grep "error:" "$OUT/build.log" | sort -u | head -40; echo "the build failed: $OUT/build.log"; exit 1; }
 grep "\.swift:.*warning:" "$OUT/build.log" | sort -u | head -20 || true
-ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app/Info.plist")"
+BUILT="$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app"
+ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$BUILT/Info.plist")"
+export TEST_RUNNER_KHG_NAME; TEST_RUNNER_KHG_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$BUILT/Info.plist")"   # xcodebuild hands it to the checks as KHG_NAME
+echo "== the icon it was built with"
+xcrun assetutil --info "$BUILT/Assets.car" > "$OUT/pictures in the app.json"
+python3 -c '
+import json, sys
+found = {(one.get("Appearance", "plain"), one.get("Idiom", "")) for one in json.load(open(sys.argv[1])) if one.get("Name") == "AppIcon"}
+print("\n".join("   " + " ".join(one) for one in sorted(found)) or "   none")' "$OUT/pictures in the app.json" || true
 use "$MAIN"
 
 AWAY=""
@@ -70,7 +79,8 @@ trap bring_back EXIT
 trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitHub: the line above still has to run
 
 FAILED=0
-for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //'); do
+for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //') testItsIcon; do
+  SUITE=Checks; [ "$one" != testItsIcon ] || SUITE=HomeScreen
   case "$one" in
     *MadeUp*) [ -n "$MADE_UP" ] || make_up ;;
     *NoSignal*) [ -z "$MADE_UP" ] || bring_back; [ -n "$AWAY" ] || { take_away; is_away; } ;;
@@ -83,7 +93,7 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
     # Before each go: a second go on a phone that opened it in the first would prove nothing.
     case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
     PASSED=1
-    build test-without-building -only-testing:"Checks/Checks/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
+    build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
     if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
     xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
     python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
@@ -107,7 +117,7 @@ fi
 use "$MAIN"
 if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
   echo "== does it keep up with its site?"
-  "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app" || FAILED=1
+  "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$BUILT" || FAILED=1
 fi
 
 echo "== the archive a TestFlight build starts from"
