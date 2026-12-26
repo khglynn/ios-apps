@@ -7,7 +7,6 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    TARGETED_DEVICE_FAMILY: "1"          # an iPad runs it as the iPhone app
     DEVELOPMENT_TEAM: 63P283TPFT         # Kevin's team at Apple. It's in every app he signs, so no secret
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"         # testflight gives each build its own
@@ -19,7 +18,11 @@ targetTemplates:
     platform: iOS
     sources: [Shell]
     settings:
-      base: { ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # iPhone only: an iPad runs it as the iPhone app. It has to be here, on the app. XcodeGen gives every app "1,2" of its own,
+        # which beats the settings above, and Apple turns away an iPad app that only stands upright (December 25, 2026).
+        TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Generated/App-Info.plist
       properties:
