@@ -9,7 +9,7 @@
 # SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4, and so does OutLoud: speech recognition
 # is said not to start on those either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up
 # site at the site's own address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
-# The last step is every app's: its icon on the Home Screen (kit/Checks).
+# The last step is every app's: its icon on the Home Screen (kit/test/Checks).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
@@ -36,6 +36,9 @@ use() {  # one Simulator at a time: a GitHub Mac is small
   xcrun simctl bootstatus "$UDID" -b > /dev/null
 }
 
+for one in "$ROOT/apps/$NAME"/App/Assets.xcassets/AppIcon.appiconset/*.png; do   # the App Store turns these away, after the merge
+  ! sips -g hasAlpha "$one" | grep -q "hasAlpha: yes" || { echo "$one can be seen through; an icon has to be a solid picture"; exit 1; }
+done
 echo "== build"
 build() { xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
 build build-for-testing > "$OUT/build.log" 2>&1 || { grep "error:" "$OUT/build.log" | sort -u | head -40; echo "the build failed: $OUT/build.log"; exit 1; }

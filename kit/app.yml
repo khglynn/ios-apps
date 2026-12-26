@@ -48,6 +48,6 @@ targetTemplates:
   Checks:
     type: bundle.ui-testing
     platform: iOS
-    sources: [Checks]
+    sources: [test/Checks]
     settings:
       base: { GENERATE_INFOPLIST_FILE: YES }
