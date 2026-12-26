@@ -2,7 +2,7 @@
 // Can Kevin open it? Apple taking a build doesn't put it on his phone: Apple has to finish with it, a testing group has to get
 // it, he has to be in that group, and he has to have accepted. This reads all of that back.
 //
-//   node kit/store/on-his-phone.mjs                      every app on the team; changes nothing
+//   node kit/store/on-his-phone.mjs                      every app in apps/; changes nothing
 //   node kit/store/on-his-phone.mjs lift                 the same, and only Lift decides whether it ends well
 //   node kit/store/on-his-phone.mjs lift --build 261226.223 --wait --fix
 //                                                        what kit/bin/testflight runs last: that build, once Apple has finished
@@ -12,10 +12,14 @@
 // by which Apple Account, and TestFlight there may be signed in to another one.
 //
 // The runs' logs are public. Testers are told apart by what they are to the team, never by a name or an address.
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { api, get, getAll } from './apple.mjs';
 
-const MINUTE = 60 * 1000, PATIENCE = 25 * MINUTE;    // Apple usually takes 5 to 30 minutes over a build
+// Only apps with a folder here (Festival has one, for its tips). One that isn't public yet stays out of the logs.
+const OURS = readdirSync(new URL('../../apps/', import.meta.url)).map((name) => `com.kevinhg.${name}`);
+// Apple usually takes 5 to 30 minutes over a build. The whole job has 45 (testflight.yml), and building takes about 5.
+const MINUTE = 60 * 1000, PATIENCE = 35 * MINUTE;
 const same = (a, b) => Boolean(a) && String(a).toLowerCase() === String(b).toLowerCase();
 const unnamed = (text) => String(text).replace(/[^\s'"<(]+@[^\s'">)]+/g, '(an address)');
 const day = (when) => (when ? `${new Date(when).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'a day Apple doesn’t say');
@@ -26,7 +30,7 @@ export async function look(app) {
   const linked = (one, name) => [one.relationships?.[name]?.data ?? []].flat();
   const about = (one, name) => included.find((i) => linked(one, name).some((l) => l.type === i.type && l.id === i.id))?.attributes ?? {};
   const builds = data.map((b) => ({
-    number: b.attributes.version, version: about(b, 'preReleaseVersion').version, processing: b.attributes.processingState, expired: b.attributes.expired,
+    id: b.id, number: b.attributes.version, version: about(b, 'preReleaseVersion').version, processing: b.attributes.processingState, expired: b.attributes.expired,
     sent: b.attributes.uploadedDate, until: b.attributes.expirationDate, testing: about(b, 'buildBetaDetail').internalBuildState, groups: linked(b, 'betaGroups').map((g) => g.id),
   }));
   const groups = (await getAll(`/v1/apps/${app.id}/betaGroups?limit=200`)).map((g) => ({
@@ -56,9 +60,11 @@ export function judge({ builds, groups, testers }, kevin, wanted) {
   if (/EXPORT_COMPLIANCE/.test(b.testing)) return no(`Apple is holding ${it} over its encryption question (${b.testing}); ITSAppUsesNonExemptEncryption in kit/app.yml answers it`);
   if (b.testing === 'PROCESSING_EXCEPTION') return no(`Apple couldn’t get ${it} ready for testing (${b.testing})`);
 
-  const gets = groups.filter((g) => g.inside && (g.every || b.groups.includes(g.id)));
+  const inside = groups.filter((g) => g.inside), gets = inside.filter((g) => g.every || b.groups.includes(g.id));
+  const hisIn = (some) => testers.find((t) => same(t.email, kevin.email) && t.groups.some((id) => some.some((g) => g.id === id)));
+  const he = hisIn(gets), group = inside.find((g) => hisIn([g]));
+  if (!he && group) return no(`Kevin’s group doesn’t get ${it}`, { fix: 'build', group, build: b });
   if (!gets.length) return no(`no testing group inside the team gets ${it}`, { fix: 'group' });
-  const he = testers.find((t) => same(t.email, kevin.email) && t.groups.some((id) => gets.some((g) => g.id === id)));
   if (!he) return no(`Kevin isn’t in the group that gets ${it}`, { fix: 'tester', group: gets[0] });
   if (b.testing !== 'IN_BETA_TESTING') return no(`Apple hasn’t given ${it} to his group yet (${b.testing})`, { wait: true });
   if (he.state === 'NOT_INVITED') return no('Kevin is in the group, and Apple never sent him the invite', { fix: 'invite', he });
@@ -82,8 +88,9 @@ export function tell(app, { builds, groups, testers }, team, kevin) {
 
 // ---- putting him in ---------------------------------------------------------
 // Only ever Kevin, the team's account holder. Apple emails him the invite.
-async function put(app, { fix, group, he }, testers, kevin) {
+async function put(app, { fix, group, he, build }, testers, kevin) {
   const link = (type, id) => ({ data: { type, id } });
+  if (fix === 'build') return api('POST', `/v1/betaGroups/${group.id}/relationships/builds`, { data: [{ type: 'builds', id: build.id }] });
   if (fix === 'invite') return api('POST', '/v1/betaTesterInvitations', { data: { type: 'betaTesterInvitations', relationships: { app: link('apps', app.id), betaTester: link('betaTesters', he.id) } } });
   const into = group ?? (await api('POST', '/v1/betaGroups', { data: { type: 'betaGroups', attributes: { name: 'Kevin', isInternalGroup: true, hasAccessToAllBuilds: true }, relationships: { app: link('apps', app.id) } } })).data;
   const known = testers.find((t) => same(t.email, kevin.email));
@@ -97,20 +104,23 @@ export async function main(args, { pause = (ms) => new Promise((r) => setTimeout
   const team = (await getAll('/v1/users?limit=200')).map(({ attributes: u }) => ({ email: u.username, first: u.firstName, last: u.lastName, name: `${u.firstName} ${u.lastName}`, roles: u.roles }));
   const kevin = team.find((u) => u.roles.includes('ACCOUNT_HOLDER'));
   if (!kevin) throw new Error('Apple names nobody as the team’s account holder');
-  const apps = await getAll('/v1/apps?limit=200');
+  const apps = (await getAll('/v1/apps?limit=200')).filter((a) => OURS.includes(a.attributes.bundleId));
   for (const id of asked) if (!apps.some((a) => a.attributes.bundleId === id)) throw new Error(`Apple has no app called ${id}`);
   console.log(`${team.length} on the team, ${apps.length} apps`);
 
   const wrong = [];
   for (const app of apps.sort((a, b) => asked.includes(b.attributes.bundleId) - asked.includes(a.attributes.bundleId))) {
     const mine = asked.includes(app.attributes.bundleId), until = Date.now() + (mine && args.includes('--wait') ? PATIENCE : 0);
-    let seen, said, mayFix = mine && args.includes('--fix');
+    let seen = { builds: [], groups: [], testers: [] }, said, mayFix = mine && args.includes('--fix');
     for (;;) {
-      seen = await look(app); said = judge(seen, kevin, mine ? build : null);
+      try { seen = await look(app); said = judge(seen, kevin, mine ? build : null); } catch (e) {
+        said = { open: false, why: `Apple didn’t answer (${unnamed(e.message)})`, wait: true };
+      }
       if (said.fix && mayFix) {
         mayFix = false;
         console.log([...tell(app, seen, team, kevin), `  ${said.why}: putting that right`].join('\n'));
-        await put(app, said, seen.testers, kevin).catch((e) => console.log(`  Apple refused: ${unnamed(e.message)}`));
+        // A minute for Apple's own lists to catch up, or the next look could miss what was just done.
+        await put(app, said, seen.testers, kevin).then(() => pause(MINUTE), (e) => console.log(`  Apple refused: ${unnamed(e.message)}`));
       } else if (said.wait && Date.now() < until) {
         console.log(`${said.why}; asking again in a minute`);
         await pause(MINUTE);
@@ -119,11 +129,12 @@ export async function main(args, { pause = (ms) => new Promise((r) => setTimeout
     console.log([...tell(app, seen, team, kevin), `  → ${said.open ? 'He can open it' : 'He CAN’T open it'}: ${said.why}.`].join('\n'));
     if (!said.open && (mine || !asked.length)) wrong.push(`${app.attributes.name}: ${said.why}`);
   }
-  // GitHub shows an ::error:: line on the run's own page, so nobody has to open the log to know why it's red.
-  for (const one of wrong) console.log(`${process.env.GITHUB_ACTIONS ? '::error title=Not on his phone::' : 'Not on his phone. '}${one}`);
+  for (const one of wrong) loud(one);
   return wrong.length ? 1 : 0;
 }
+// GitHub shows an ::error:: line on the run's own page, so nobody has to open the log to know why it's red.
+const loud = (why) => console.log(`${process.env.GITHUB_ACTIONS ? '::error title=Not on his phone::' : 'Not on his phone. '}${why}`);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(`on-his-phone: ${unnamed(e.message)}`); process.exitCode = 1; });
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { loud(`couldn’t ask Apple: ${unnamed(e.message)}`); process.exitCode = 1; });
 }

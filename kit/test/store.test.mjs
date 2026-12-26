@@ -30,7 +30,7 @@ test('Apple can check the token', () => {
   assert.ok(verify('sha256', Buffer.from(`${h}.${b}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
 });
 
-// Runs something against a stand-in for Apple. `answer(path, body)` gives what Apple would: the data, or a whole Response.
+// Runs something against a stand-in for Apple. `answer(path, body, method, url)` gives what Apple would: the data, or a Response.
 async function pretend(answer, run) {
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const was = { env: { ...process.env }, fetch: globalThis.fetch, log: console.log, error: console.error, code: process.exitCode };
@@ -39,7 +39,7 @@ async function pretend(answer, run) {
   globalThis.fetch = async (url, init = {}) => {
     const p = new URL(url).pathname, method = init.method || 'GET';
     seen.push(`${method} ${p}`);
-    const said = answer(p, init.body && JSON.parse(init.body), method);
+    const said = answer(p, init.body && JSON.parse(init.body), method, new URL(url));
     if (said instanceof Response) return said;
     if (said === undefined) return new Response(JSON.stringify({ errors: [{ title: 'unexpected', detail: p }] }), { status: 400 });
     return new Response(JSON.stringify(said.data ? said : { data: said, links: {} }), { status: 200 });
@@ -113,20 +113,22 @@ const his = (state, more = {}) => ({ id: 't', email: OWNER, first: 'Own', last: 
 const phone = ({ builds = [build('9.2')], groups = [{ id: 'g', inside: true, every: true }], testers = [his('INSTALLED')], onRead = () => {}, refuse } = {}, ...args) => {
   const apple = { builds, groups: [...groups], testers: [...testers], wrote: [] };
   const person = (t) => ({ type: 'betaTesters', id: t.id, attributes: { email: t.email, firstName: t.first, lastName: t.last, state: t.state, appDevices: (t.has ?? []).map((appBuildVersion) => ({ appBuildVersion })) } });
-  const answer = (p, body, method) => {
+  const answer = (p, body, method, url) => {
     if (method !== 'GET') {
       apple.wrote.push(p);
       if (refuse) return new Response(JSON.stringify({ errors: [{ title: 'No', detail: `${OWNER} can't be added` }] }), { status: 409 });
       if (p === '/v1/betaGroups') { apple.groups.push({ id: 'new', inside: body.data.attributes.isInternalGroup, every: body.data.attributes.hasAccessToAllBuilds }); return { id: 'new' }; }
       if (p === '/v1/betaTesters') apple.testers.push({ id: 'made', email: body.data.attributes.email, first: 'Own', last: 'Er', state: 'INVITED', group: body.data.relationships.betaGroups.data[0].id });
       else if (p === '/v1/betaTesterInvitations') apple.testers[0].state = 'INVITED';
+      else if (p.endsWith('/builds')) apple.builds.find((b) => b.number === body.data[0].id).groups = [p.split('/')[3]];
       else apple.testers.find((t) => t.id === body.data[0].id).group = p.split('/')[3];
       return new Response(null, { status: 204 });
     }
     if (p === '/v1/users') return [{ attributes: { username: FRIEND, firstName: 'Fri', lastName: 'End', roles: ['DEVELOPER'] } }, { attributes: { username: OWNER.toUpperCase(), firstName: 'Own', lastName: 'Er', roles: ['ACCOUNT_HOLDER', 'ADMIN'] } }];
-    if (p === '/v1/apps') return [{ id: 'o', attributes: { bundleId: 'com.kevinhg.other', name: 'Other' } }, { id: 'a', attributes: { bundleId: 'com.kevinhg.lift', name: 'Lift' } }];
+    if (p === '/v1/apps') return [['s', 'secret', 'Secret'], ['f', 'festival', 'Festival'], ['a', 'lift', 'Lift']].map(([id, name, called]) => ({ id, attributes: { bundleId: `com.kevinhg.${name}`, name: called } }));
     if (p === '/v1/builds') {
-      onRead(apple);
+      const said = onRead(apple, url.searchParams.get('filter[app]'));
+      if (said) return said;
       return { data: apple.builds.map((b) => ({ id: b.number, attributes: { version: b.number, processingState: b.processing, expired: b.expired }, relationships: { buildBetaDetail: { data: { type: 'buildBetaDetails', id: b.number } }, betaGroups: { data: (b.groups ?? []).map((id) => ({ type: 'betaGroups', id })) } } })),
         included: apple.builds.map((b) => ({ type: 'buildBetaDetails', id: b.number, attributes: { internalBuildState: b.testing } })) };
     }
@@ -155,7 +157,8 @@ test('every way Apple can have a build that he can’t open ends red, and says w
     [{ testers: [his('INSTALLED', { email: FRIEND })] }, /isn’t in the group/],
     [{ groups: [] }, /no testing group inside the team/],
     [{ groups: [{ id: 'g', inside: false, every: true }] }, /no testing group inside the team/],
-    [{ groups: [{ id: 'g', inside: true, every: false }] }, /no testing group inside the team/],
+    [{ groups: [{ id: 'g', inside: true, every: false }] }, /Kevin’s group doesn’t get build 9\.2/],
+    [{ groups: [{ id: 'g', inside: true, every: false }], testers: [] }, /no testing group inside the team/],
     [{ builds: [build('9.2', { expired: true })] }, /has expired/],
     [{ builds: [build('9.2', { testing: 'EXPIRED' })] }, /has expired/],
     [{ builds: [build('9.2', { testing: 'MISSING_EXPORT_COMPLIANCE' })] }, /encryption question/],
@@ -174,11 +177,12 @@ test('a group handed this build by name counts too', async () => {
   const r = await phone({ builds: [build('9.2', { groups: ['g'] })], groups: [{ id: 'g', inside: true, every: false }] }, 'lift', '--build', '9.2');
   assert.equal(r.code, 0, r.out);
 });
-test('it waits for Apple to finish with a build, then puts him in the group', async () => {
+const down = () => new Response('{"errors":[{"title":"Down","detail":"for a bit"}]}', { status: 400 });
+test('it waits for Apple to finish with a build, and through a bad answer, then puts him in the group', async () => {
   let reads = 0;
-  const onRead = (apple) => { reads++; apple.builds = reads === 1 ? [] : [build('9.2', reads === 2 ? { processing: 'PROCESSING' } : {})]; };
+  const onRead = (apple) => { reads++; apple.builds = reads === 1 ? [] : [build('9.2', reads === 2 ? { processing: 'PROCESSING' } : {})]; return reads === 3 ? down() : null; };
   const r = await phone({ onRead, groups: [], testers: [] }, 'lift', '--build', '9.2', '--wait', '--fix');
-  assert.equal(r.waits, 2, r.out);
+  assert.equal(r.waits, 4, r.out);    // not there yet, processing, no answer, and a minute after adding him
   assert.deepEqual(r.wrote, ['/v1/betaGroups', '/v1/betaTesters']);
   assert.equal(r.code, 1, 'invited isn’t accepted');
   assert.match(r.out, /no Apple Account has accepted yet/);
@@ -188,6 +192,8 @@ test('--fix: a tester Apple already knows is put back in, and an invite never se
   assert.deepEqual([back.wrote, back.code], [['/v1/betaGroups/g/relationships/betaTesters'], 0], back.out);
   const sent = await phone({ testers: [his('NOT_INVITED')] }, 'lift', '--fix');
   assert.deepEqual([sent.wrote, sent.code], [['/v1/betaTesterInvitations'], 1], sent.out);
+  const given = await phone({ groups: [{ id: 'other', inside: true, every: true }, { id: 'g', inside: true, every: false }] }, 'lift', '--fix');
+  assert.deepEqual([given.wrote, given.code], [['/v1/betaGroups/g/relationships/builds'], 0], 'his own group is handed the build, and no second one is made');
   const waiting = await phone({ testers: [his('INVITED')] }, 'lift', '--fix');
   assert.deepEqual([waiting.wrote, waiting.code], [[], 1], 'an invite he has isn’t sent again');
   const no = await phone({ testers: [], refuse: true }, 'lift', '--fix');
@@ -195,11 +201,13 @@ test('--fix: a tester Apple already knows is put back in, and an invite never se
   assert.match(no.out, /Apple refused: .*\(an address\) can't be added/);
 });
 test('the other apps are read, and never changed or counted unless nothing was asked for', async () => {
-  const r = await phone({ testers: [his('INSTALLED')], onRead: () => {} }, 'lift', '--fix');
-  assert.match(r.out, /Lift[^]*Other/);
+  const r = await phone({ onRead: (apple, app) => (app === 'f' ? down() : null) }, 'lift', '--fix');
+  assert.equal(r.code, 0, 'trouble reading Festival doesn’t spoil Lift');
+  assert.match(r.out, /Lift[^]*He can open it[^]*Festival[^]*Apple didn’t answer/);
   const all = await phone({ testers: [] }, '--fix');
   assert.deepEqual([all.wrote, all.code], [[], 1]);
-  assert.match(all.out, /Not on his phone[^]*Lift: [^]*Other: |Other: [^]*Lift: /);
+  for (const app of ['Lift', 'Festival']) assert.match(all.out, new RegExp(`Not on his phone. ${app}: `));
+  assert.doesNotMatch(all.out + r.out, /secret/i, 'an app with no folder here stays out of the public logs');
 });
 test('the logs are public: no address and no name in them', async () => {
   const r = await phone({ testers: [his('INVITED'), his('INSTALLED', { id: 'u', email: FRIEND, first: 'Fri', last: 'End', has: ['9.1'] }), his('ACCEPTED', { id: 'v', email: 'else@example.com' })] }, 'lift');

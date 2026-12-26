@@ -46,7 +46,7 @@ xcodebuild -exportArchive -archivePath "$WORK/app.xcarchive" -exportPath "$WORK/
   -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$WORK/export.log" 2>&1 \
   || { grep -i "error" "$WORK/export.log" | sort -u | head -40; tail -20 "$WORK/export.log"; exit 1; }
 echo "$SCHEME build $BUILD is with Apple"
-# Sent isn't on his phone: on December 25, 2026 four of these ended green, and TestFlight there had none of the four. So this ends
-# green only once Apple says Kevin can open the build.
+# Sent isn't on his phone: on December 25, 2026 four of these ended green, and the next day TestFlight there listed none of the
+# four. So this ends green only once Apple says Kevin can open the build.
 echo "== can he open it?"
 node "$ROOT/kit/store/on-his-phone.mjs" "$NAME" --build "$BUILD" --wait --fix
