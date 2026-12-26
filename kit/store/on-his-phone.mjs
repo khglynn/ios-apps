@@ -80,7 +80,7 @@ export function tell(app, { builds, groups, testers }, team, kevin) {
   const called = (g) => (g.inside ? `“${g.name}”` : 'a group outside the team');
   return [
     `${app.attributes.name} (${app.attributes.bundleId})`,
-    ...(builds.length ? builds.slice(0, 5).map((b) => `  build ${b.number}, version ${b.version}: ${b.processing}, ${b.testing}${b.expired ? ', EXPIRED' : ''}; sent ${day(b.sent)}, opens until ${day(b.until)}`) : ['  no build']),
+    ...(builds.length ? builds.slice(0, 5).map((b) => `  build ${b.number}${b.version ? `, version ${b.version}` : ''}: ${b.processing}, ${b.testing}${b.expired ? ', EXPIRED' : ''}; sent ${day(b.sent)}, opens until ${day(b.until)}`) : ['  no build']),
     ...(groups.length ? groups.map((g) => `  group ${called(g)}, made ${day(g.made)}, ${g.every ? 'gets every build' : `gets the builds it’s given: ${builds.filter((b) => b.groups.includes(g.id)).map((b) => b.number).join(', ') || 'none of these'}`}`) : ['  no testing group']),
     ...(testers.length ? testers.map((t) => `  tester: ${who(t)}: ${t.state ?? 'no state given'}${t.has.length ? `, has build ${t.has.join(', ')}` : ''}; in ${groups.filter((g) => t.groups.includes(g.id)).map(called).join(' and ') || 'no group'}`) : ['  no tester']),
   ];
@@ -111,20 +111,31 @@ export async function main(args, { pause = (ms) => new Promise((r) => setTimeout
   const wrong = [];
   for (const app of apps.sort((a, b) => asked.includes(b.attributes.bundleId) - asked.includes(a.attributes.bundleId))) {
     const mine = asked.includes(app.attributes.bundleId), until = Date.now() + (mine && args.includes('--wait') ? PATIENCE : 0);
-    let seen = { builds: [], groups: [], testers: [] }, said, mayFix = mine && args.includes('--fix');
+    // Each kind of repair is made once. Seeing the same one wanted again means Apple's lists haven't caught up, so it waits.
+    let seen = { builds: [], groups: [], testers: [] }, said;
+    const mayFix = mine && args.includes('--fix'), made = new Set();
     for (;;) {
       try { seen = await look(app); said = judge(seen, kevin, mine ? build : null); } catch (e) {
-        said = { open: false, why: `Apple didn’t answer (${unnamed(e.message)})`, wait: true };
+        // Too busy, Apple's own trouble or no network is waited out. Any other refusal means the question is wrong: say so now.
+        const passing = !e.status || e.status === 429 || e.status >= 500;
+        said = { open: false, why: `Apple ${passing ? 'didn’t answer' : 'refused the question'} (${unnamed(e.message)})`, wait: passing };
       }
-      if (said.fix && mayFix) {
-        mayFix = false;
+      const again = made.has(said.fix);
+      if (said.fix && mayFix && !again) {
+        made.add(said.fix);
         console.log([...tell(app, seen, team, kevin), `  ${said.why}: putting that right`].join('\n'));
-        // A minute for Apple's own lists to catch up, or the next look could miss what was just done.
-        await put(app, said, seen.testers, kevin).then(() => pause(MINUTE), (e) => console.log(`  Apple refused: ${unnamed(e.message)}`));
-      } else if (said.wait && Date.now() < until) {
-        console.log(`${said.why}; asking again in a minute`);
+        try { await put(app, said, seen.testers, kevin); } catch (e) {
+          said = { open: false, why: `${said.why}, and Apple didn’t take the change (${unnamed(e.message)})` };
+          break;
+        }
+        await pause(MINUTE);    // for Apple's own lists to catch up
+      } else if ((said.wait || again) && Date.now() < until) {
+        console.log(`${said.why}${again ? ', though this run already put that right' : ''}; asking again in a minute`);
         await pause(MINUTE);
-      } else break;
+      } else {
+        if (again) said.why += ', though this run already put that right: Apple’s lists may not show it yet';
+        break;
+      }
     }
     console.log([...tell(app, seen, team, kevin), `  → ${said.open ? 'He can open it' : 'He CAN’T open it'}: ${said.why}.`].join('\n'));
     if (!said.open && (mine || !asked.length)) wrong.push(`${app.attributes.name}: ${said.why}`);

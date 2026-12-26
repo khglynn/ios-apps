@@ -25,7 +25,9 @@ function key() {
 
 let jwt = null;
 let jwtAt = 0;
-// A read Apple fumbles (too many at once, or an error of its own) is asked again. A write never is.
+// A read Apple fumbles (too many at once, or an error of its own) is asked again, this long after. A write never is. An answer it
+// refuses comes back as an error carrying Apple's status, so the caller can tell a refusal from a bad moment.
+export const askAgain = { afterMs: 5000 };
 export async function api(method, url, body, tries = method === 'GET' ? 3 : 1) {
   if (!jwt || Date.now() - jwtAt > 15 * 60 * 1000) { jwt = token(key()); jwtAt = Date.now(); }
   const res = await fetch(url.startsWith('http') ? url : API + url, {
@@ -34,7 +36,7 @@ export async function api(method, url, body, tries = method === 'GET' ? 3 : 1) {
     body: body ? JSON.stringify(body) : undefined,
   }).catch((e) => { if (tries > 1) return { status: 503 }; throw e; });
   if (tries > 1 && (res.status === 429 || res.status >= 500)) {
-    await new Promise((r) => setTimeout(r, 5000));
+    await new Promise((r) => setTimeout(r, askAgain.afterMs));
     return api(method, url, body, tries - 1);
   }
   if (res.status === 204) return null;
@@ -43,7 +45,7 @@ export async function api(method, url, body, tries = method === 'GET' ? 3 : 1) {
   try { json = text ? JSON.parse(text) : null; } catch { if (res.ok) throw new Error(`${method} ${url} → ${res.status}, not JSON`); }
   if (!res.ok) {
     const why = (json && json.errors || []).map((e) => `${e.title}: ${e.detail}${e.source && e.source.pointer ? ` [${e.source.pointer}]` : ''}`).join('; ') || text.slice(0, 300);
-    throw new Error(`${method} ${url} → ${res.status} ${why}`);
+    throw Object.assign(new Error(`${method} ${url} → ${res.status} ${why}`), { status: res.status });
   }
   return json;
 }
