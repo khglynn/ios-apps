@@ -40,8 +40,9 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/test/spoken` | How Eachie puts a spoken question together (`apps/eachie/App/Spoken.swift`) |
 | `kit/test/types [app ...]` | Checks an app's Swift against Apple's frameworks on any Mac, with no Xcode. It builds nothing |
 | `kit/store/push-listing.mjs <app>` | Sends an app's App Store page, `apps/<app>/store/listing.json` and its pictures, to Apple. Without `--write` it only says what would change, and it can't submit an app: that press is Kevin's |
-| `kit/test/store.test.mjs` | Tests every listing and that script, against a stand-in for Apple |
-| `kit/bin/testflight <app>` | Builds, signs and sends it. The top of the file says how signing works and why |
+| `kit/store/on-his-phone.mjs [app]` | Can Kevin open it in TestFlight? Reads every app's builds, testing groups and testers back from Apple, Festival's too. `testflight` runs it last |
+| `kit/test/store.test.mjs` | Tests every listing and those two scripts, against a stand-in for Apple |
+| `kit/bin/testflight <app>` | Builds, signs and sends it, then waits until he can open it. The top of the file says how signing works and why |
 | `apps/<app>/project.yml` | That app's name, site, permissions and parts |
 | `apps/<app>/App/` | Its icon, colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
 | `apps/<app>/Checks/` | What the Simulator run does with it |
@@ -53,7 +54,7 @@ A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessa
 ## From a change to his phone
 
 1. A pull request that touches `kit/` or an app runs `check.yml` on GitHub's Macs. Its pictures are the run's download, one per app. On a public repo these cost nothing.
-2. Merging it builds the app and sends it to TestFlight by itself (`<app>-testflight.yml`). His phone updates it from there.
+2. Merging it builds the app and sends it to TestFlight by itself (`<app>-testflight.yml`). His phone updates it from there. **Green means Apple says he can open that build**, not only that Apple took it. Red says what's missing on the run's own page. An app's first build stays red until he accepts Apple's invite, once.
 3. `keep-fresh.yml` sends every app again on the 1st of each month, because a TestFlight build stops opening after 90 days.
 
 It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. It's the team's Admin key, the one khglynn/festival-navigator uses too.
@@ -62,7 +63,7 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 
 1. Copy `apps/lift` and keep `project.yml`, `App/Assets.xcassets` and `Checks/`. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. Leave out `RestBell`, and give `AppFeatures.all` an empty list. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
 2. Add it to the lists in `check.yml` and `keep-fresh.yml`, and copy `lift-testflight.yml`.
-3. Its record in App Store Connect is made by hand, by Kevin or in his Chrome: register the bundle id, then New App. Then an internal testing group with him in it, set to get every build.
+3. Its record in App Store Connect is made by hand, by Kevin or in his Chrome: register the bundle id, then New App. The first build makes its testing group with him in it, and Apple emails him the invite.
 4. Add its row to the table above.
 5. Its site's half. For an app that carries its site, khglynn/voting-guide has all of it to copy: `scripts/app-release.mjs` (the list of files, at the end of the site's build), `src/native.ts` (what the page does differently in the app), `tests/app.mjs` with `tests/iphone-edges.mjs` (is anything drawn under the clock or the home bar?), `tests/app-shots.mjs` (the App Store pictures), the `apple-app-site-association` file, and the `/privacy` and `/help` pages Apple asks for.
 6. Its App Store page: copy `apps/voting/store/listing.json`, rewrite every line, and run `node --test kit/test/store.test.mjs`.

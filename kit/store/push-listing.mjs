@@ -7,8 +7,7 @@
 //                                                                also puts that TestFlight build on the version
 //                                                                (--wait: give Apple time to process it first)
 //
-// The key is the one kit/bin/testflight takes: ASC_KEY_ID, ASC_ISSUER_ID, and ASC_KEY_P8 (what's in the .p8 file) or
-// ASC_KEY_PATH (where it is). It needs the App Manager role or above.
+// The key is the one kit/bin/testflight takes (apple.mjs says how to give it). It needs the App Manager role or above.
 //
 // Every step reads first and writes only what differs, so a second run changes nothing (except an age-rating answer Apple
 // doesn't read back, UNREAD below, sent again with the same value). It NEVER submits an app for review: that press is
@@ -17,9 +16,10 @@
 //
 // It comes from Festival Navigator's native/store/push-listing.mjs, which has run against the real App Store Connect.
 import path from 'node:path';
-import { createHash, createPrivateKey, sign } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { api, get, getAll } from './apple.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -33,7 +33,6 @@ const L = JSON.parse(readFileSync(path.join(STORE, 'listing.json'), 'utf8'));
 const WRITE = args.includes('--write');
 const BUILD = args.includes('--build') ? args[args.indexOf('--build') + 1] : null;
 const SHOTS_DIR = path.resolve(args.includes('--shots') ? args[args.indexOf('--shots') + 1] : path.join(STORE, 'screenshots'));
-const API = 'https://api.appstoreconnect.apple.com';
 // Versions Apple still lets us edit; anything else is live or in review.
 // Age rating: the overrides, the kids band, the developer's age-rating page
 // and Korea's GRAC number are settings, not questions about the content; the
@@ -65,52 +64,6 @@ const EDITABLE = new Set(['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJEC
 // isn't EDITABLE is one Apple holds (waiting for or in review, approved and
 // waiting to go out), and while one is held Apple refuses a new version.
 const DONE_WITH = new Set(['READY_FOR_SALE', 'READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION', 'DEVELOPER_REMOVED_FROM_SALE', 'REMOVED_FROM_SALE']);
-
-// ---- the key and Apple's token (ES256 JWT, 20 minutes) -------------------
-export function token({ keyId, issuer, p8, now = Date.now() }) {
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const head = b64({ alg: 'ES256', kid: keyId, typ: 'JWT' });
-  const t = Math.floor(now / 1000);
-  const body = b64({ iss: issuer, iat: t, exp: t + 1200, aud: 'appstoreconnect-v1' });
-  const sig = sign('sha256', Buffer.from(`${head}.${body}`), { key: createPrivateKey(p8), dsaEncoding: 'ieee-p1363' });
-  return `${head}.${body}.${sig.toString('base64url')}`;
-}
-
-function key() {
-  const keyId = process.env.ASC_KEY_ID;
-  const issuer = process.env.ASC_ISSUER_ID;
-  let p8 = process.env.ASC_KEY_P8 || '';
-  if (!p8 && process.env.ASC_KEY_PATH) p8 = readFileSync(process.env.ASC_KEY_PATH, 'utf8');
-  const missing = [!keyId && 'ASC_KEY_ID', !issuer && 'ASC_ISSUER_ID', !p8 && 'ASC_KEY_PATH or ASC_KEY_P8'].filter(Boolean);
-  if (missing.length) { console.error(`push-listing: not set: ${missing.join(', ')}`); process.exit(2); }
-  return { keyId, issuer, p8 };
-}
-
-let jwt = null;
-let jwtAt = 0;
-async function api(method, url, body) {
-  if (!jwt || Date.now() - jwtAt > 15 * 60 * 1000) { jwt = token(key()); jwtAt = Date.now(); }
-  const res = await fetch(url.startsWith('http') ? url : API + url, {
-    method,
-    headers: { Authorization: `Bearer ${jwt}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (res.status === 204) return null;
-  const text = await res.text();
-  let json = null;
-  try { json = text ? JSON.parse(text) : null; } catch { if (res.ok) throw new Error(`${method} ${url} → ${res.status}, not JSON`); }
-  if (!res.ok) {
-    const why = (json && json.errors || []).map((e) => `${e.title}: ${e.detail}${e.source && e.source.pointer ? ` [${e.source.pointer}]` : ''}`).join('; ') || text.slice(0, 300);
-    throw new Error(`${method} ${url} → ${res.status} ${why}`);
-  }
-  return json;
-}
-const get = (url) => api('GET', url);
-async function getAll(url) {
-  const out = [];
-  for (let next = url; next;) { const page = await get(next); out.push(...page.data); next = page.links && page.links.next; }
-  return out;
-}
 
 // ---- reporting: one line per change, made or proposed ---------------------
 const changes = [];
@@ -172,7 +125,6 @@ export async function main() {
   }
   if (version) await listing(app, version, versionString);
   await price(app);
-  await kevinTests(app);
   if (BUILD && version) await attachBuild(app, version);
   else if (BUILD) console.log(`build ${BUILD}: no version Apple lets it go on right now; it is in TestFlight all the same.`);
 
@@ -363,33 +315,6 @@ async function price(app) {
     } },
     included: [{ type: 'appPrices', id: '${free}', attributes: { startDate: null }, relationships: { appPricePoint: { data: { type: 'appPricePoints', id: free.id } } } }],
   }));
-}
-
-// Kevin gets every build in TestFlight on his own phone before anyone else:
-// an internal group (team members only, no Apple review) holding the team's
-// account holder. Apple emails him the TestFlight invite once. A convenience,
-// so a refusal here is said and the run goes on.
-const INTERNAL_GROUP = 'Kevin';
-async function kevinTests(app) {
-  try {
-    const groups = await getAll(`/v1/apps/${app.id}/betaGroups`);
-    let group = groups.find((g) => g.attributes.isInternalGroup && g.attributes.name === INTERNAL_GROUP);
-    const holders = (await getAll('/v1/users?filter[roles]=ACCOUNT_HOLDER')).map((u) => u.attributes);
-    if (!holders.length) { console.log('TestFlight: no account holder found to add'); return; }
-    const testers = group ? (await getAll(`/v1/betaGroups/${group.id}/betaTesters`)).map((t) => String(t.attributes.email).toLowerCase()) : [];
-    const missing = holders.filter((h) => !testers.includes(String(h.username).toLowerCase()));
-    if (group && !missing.length) return;
-    await change(`TestFlight: an internal group "${INTERNAL_GROUP}" with the account holder, on every build`, async () => {
-      if (!group) {
-        group = (await api('POST', '/v1/betaGroups', { data: { type: 'betaGroups', attributes: { name: INTERNAL_GROUP, isInternalGroup: true, hasAccessToAllBuilds: true }, relationships: { app: { data: { type: 'apps', id: app.id } } } } })).data;
-      }
-      for (const h of missing) {
-        await api('POST', '/v1/betaTesters', { data: { type: 'betaTesters', attributes: { email: h.username, firstName: h.firstName, lastName: h.lastName }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } } } });
-      }
-    });
-  } catch (e) {
-    console.log(`TestFlight: could not set up the internal group (${e.message}); add yourself in App Store Connect, TestFlight, Internal Testing`);
-  }
 }
 
 // The build on the version: a TestFlight build Apple has finished with. With

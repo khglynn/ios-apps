@@ -1,5 +1,6 @@
 #!/bin/bash
-# kit/bin/testflight <app> [--archive-only]: builds the app, signs it and sends it to TestFlight. Needs a Mac with Xcode.
+# kit/bin/testflight <app> [--archive-only]: builds the app, signs it, sends it to TestFlight, and waits
+# until Kevin can open it there (kit/store/on-his-phone.mjs). Needs a Mac with Xcode, and Node.
 #
 # No certificate or profile is kept anywhere. The archive is signed "ad hoc" on this machine, because Xcode would otherwise sign
 # it for development, which needs a phone registered with Apple. The export signs it for the store with Apple's own certificate,
@@ -44,4 +45,8 @@ echo "== sign it and send it"
 xcodebuild -exportArchive -archivePath "$WORK/app.xcarchive" -exportPath "$WORK/export" -exportOptionsPlist "$WORK/export.plist" \
   -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$WORK/export.log" 2>&1 \
   || { grep -i "error" "$WORK/export.log" | sort -u | head -40; tail -20 "$WORK/export.log"; exit 1; }
-echo "$SCHEME build $BUILD is with Apple. TestFlight has it once Apple has looked it over, usually within the hour."
+echo "$SCHEME build $BUILD is with Apple"
+# Sent isn't on his phone: on December 25, 2026 four of these ended green, and the next day TestFlight there listed none of the
+# four. So this ends green only once Apple says Kevin can open the build.
+echo "== can he open it?"
+node "$ROOT/kit/store/on-his-phone.mjs" "$NAME" --build "$BUILD" --wait --fix
