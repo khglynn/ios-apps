@@ -37,10 +37,12 @@ version, os = max(runs)
 print(f"   {kind}, iOS", ".".join(map(str, version)), file=sys.stderr)
 print(os, next((d["udid"] for d in here["devices"].get(os, []) if d["name"] == kind and d["isAvailable"]), ""))' "$KIND" "${1:-999}")"
   [ -n "$os" ] || return 1
-  echo "${udid:-$(xcrun simctl create "$KIND" "com.apple.CoreSimulator.SimDeviceType.${KIND// /-}" "$os")}"
+  [ -n "$udid" ] || udid="$(xcrun simctl create "$KIND" "com.apple.CoreSimulator.SimDeviceType.${KIND// /-}" "$os")" || { echo "this Mac couldn't make an $KIND to run on" >&2; return 1; }
+  echo "$udid"
 }
 MAIN="$(phone)" UDID="$MAIN"
 use() {  # one Simulator at a time: a GitHub Mac is small
+  [ -n "$1" ] || exit 1             # there's no such phone on this Mac, and phone said so
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
   UDID="$1"
   xcrun simctl boot "$UDID" 2> /dev/null || true
