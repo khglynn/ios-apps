@@ -22,7 +22,8 @@ final class Checks: XCTestCase {
         picture("2 say thanks")
     }
 
-    func test2_AWholeBallotAndMyPicks() {
+    /// NeverOpened, so a second go starts at the ZIP code too, and not on the ballot the first one saved.
+    func test2_NeverOpened_AWholeBallotAndMyPicks() {
         app.launch()
         find("78704", as: "Austin, Texas")
         picture("5 a ballot")
