@@ -1,18 +1,23 @@
 #!/bin/bash
-# kit/bin/simulator <app> [folder]: opens the app in the Simulator, uses it, takes its picture at each step, and does the same
-# with the site out of reach. Then makes the archive a TestFlight build starts from, without a key. Needs a Mac with Xcode, and
-# is written for GitHub's: it puts a line in /etc/hosts to cut the site off, and takes it out again.
+# kit/bin/simulator <app> [folder] [newest | older]: opens the app in the Simulator, uses it, takes its picture at each step, and
+# does the same with the site out of reach. Then makes the archive a TestFlight build starts from, without a key. Needs a Mac with
+# Xcode, and is written for GitHub's: it puts a line in /etc/hosts to cut the site off, and takes it out again.
+#
+# "older" is only the checks that need an iOS before 26.4, and "newest" is all the others. GitHub's Macs with Xcode 27 have no iOS
+# that old, so check.yml runs each half on a Mac of its own. With neither word, one Mac does both.
 #
 # The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
 # NeverOpened on a phone that hasn't had the app. Those with Store in the name, and kit/ShopChecks, use Xcode's test store
 # (SKTestSession), which answers a run like this one on iOS 26.2 and not on 26.4 or 26.5, where every call fails with
-# SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4, and so does OutLoud: speech recognition
-# is said not to start on those either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up
-# site at the site's own address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
+# SKInternalErrorDomain 3 (seen December 25, 2026). On iOS 27 its first calls can hang until 27.3, by Apple's own notes, so once
+# GitHub's Macs have a 27.3 Simulator these can move there. OutLoud goes with them: speech recognition is said not to start in a
+# newer Simulator either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up site at the site's own
+# address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
 # The last step is every app's: its icon on the Home Screen (kit/test/Checks).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
+NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}" ONLY="${3:-}"
+case "$ONLY" in ""|newest|older) ;; *) echo "newest or older, not $ONLY"; exit 2 ;; esac
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)" SCHEME="" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME"
 SCHEME="$(basename "$PROJECT" .xcodeproj)"
@@ -40,7 +45,9 @@ print(os, next((d["udid"] for d in here["devices"].get(os, []) if d["name"] == k
   [ -n "$udid" ] || udid="$(xcrun simctl create "$KIND" "com.apple.CoreSimulator.SimDeviceType.${KIND// /-}" "$os")" || { echo "this Mac couldn't make an $KIND to run on" >&2; return 1; }
   echo "$udid"
 }
-MAIN="$(phone)" UDID="$MAIN"
+BEFORE=26.4
+if [ "$ONLY" = older ]; then MAIN="$(phone $BEFORE)"; else MAIN="$(phone)"; fi
+UDID="$MAIN"
 use() {  # one Simulator at a time: a GitHub Mac is small
   [ -n "$1" ] || exit 1             # there's no such phone on this Mac, and phone said so
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
@@ -96,13 +103,15 @@ trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitH
 
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //') testItsIcon; do
+  case "$one" in *Store*|*OutLoud*) IOS=older ;; *) IOS=newest ;; esac
+  [ "${ONLY:-$IOS}" = "$IOS" ] || continue
   SUITE=Checks; [ "$one" != testItsIcon ] || SUITE=HomeScreen
   case "$one" in
     *MadeUp*) [ -n "$MADE_UP" ] || make_up ;;
     *NoSignal*) [ -z "$MADE_UP" ] || bring_back; [ -n "$AWAY" ] || { take_away; is_away; } ;;
     *) bring_back ;;
   esac
-  case "$one" in *Store*|*OutLoud*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
+  if [ "$IOS" = older ]; then use "$(phone $BEFORE)"; else use "$MAIN"; fi
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
   for go in first second; do
     echo "== $one, $go go"
@@ -119,9 +128,9 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
 done
 bring_back
 
-if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
+if [ "$ONLY" != newest ] && [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
   echo "== what it sells, against Apple's own test store"
-  use "$(phone 26.4)"
+  use "$(phone $BEFORE)"
   # Three times over: a check that leans on what the one before it left behind passes once by luck.
   shop() { build test-without-building -only-testing:ShopChecks -test-iterations 3 > "$OUT/$1" 2>&1; }
   # Now and then Xcode's test store signs with a certificate of its own that has run out, and the app is right to refuse the sale.
@@ -130,13 +139,14 @@ if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
   else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/shop.log" | sort -u | head -20 || true; fi
 fi
 
-use "$MAIN"
-if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
-  echo "== does it keep up with its site?"
-  "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$BUILT" || FAILED=1
+if [ "$ONLY" != older ]; then
+  use "$MAIN"
+  if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
+    echo "== does it keep up with its site?"
+    "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$BUILT" || FAILED=1
+  fi
+  echo "== the archive a TestFlight build starts from"
+  "$ROOT/kit/bin/testflight" "$NAME" --archive-only || FAILED=1
 fi
-
-echo "== the archive a TestFlight build starts from"
-"$ROOT/kit/bin/testflight" "$NAME" --archive-only || FAILED=1
 if [ "$FAILED" = 0 ]; then echo "$SCHEME: every check passed. Pictures in $OUT"; else echo "$SCHEME: something failed. Pictures and logs in $OUT"; fi
 exit "$FAILED"

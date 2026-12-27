@@ -32,7 +32,8 @@ asked, signed = (plistlib.loads(p.read_bytes()) if p.exists() and p.stat().st_si
 missing = [k for k, v in asked.items() if signed.get(k) != v]
 if missing: sys.exit("not in the archive’s signature: " + ", ".join(missing))
 ' "$ROOT/apps/$NAME/Generated/App.entitlements" "$WORK/signed.plist"
-echo "   made, with everything it asks of iOS"
+# Read from the app, which is where Apple reads it: from April 2027 it has to say iphoneos27 or later.
+echo "   made with the $(plutil -extract DTSDKName raw "$WORK/app.xcarchive/Products/Applications/$SCHEME.app/Info.plist") SDK, with everything it asks of iOS"
 [ "$ONLY" != --archive-only ] || exit 0
 
 KEY="$WORK/AuthKey_$ASC_KEY_ID.p8"

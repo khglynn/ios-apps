@@ -32,7 +32,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/Shell/Files.swift` | A file a page offers to download, handed to the share sheet |
 | `kit/app.yml` | What every app's Xcode project has in common |
 | `kit/bin/project <app>` | Makes the Xcode project. It's never checked in |
-| `kit/bin/simulator <app>` | Opens the app in the Simulator, uses it, cuts the signal, and takes pictures, its icon on the Home Screen among them (`kit/test/Checks/`) |
+| `kit/bin/simulator <app>` | Opens the app in the Simulator on an iPhone the size of Kevin's, uses it, cuts the signal, and takes pictures, its icon on the Home Screen among them (`kit/test/Checks/`) |
 | `kit/bin/carry <app>` | Puts the live site's files in an app that carries them. `project` runs it |
 | `kit/bin/keeps-up` | Does such an app take a change from its live site? `simulator` runs it |
 | `kit/test/site-store` | Tests `SiteStore.swift` on any Mac, with no Xcode |
@@ -53,8 +53,8 @@ A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessa
 
 ## From a change to his phone
 
-1. A pull request that touches `kit/` or an app runs `check.yml` on GitHub's Macs. Its pictures are the run's download, one per app. On a public repo these cost nothing.
-2. Merging it builds the app and sends it to TestFlight by itself (`<app>-testflight.yml`). His phone updates it from there. **Green means Apple says he can open that build**, not only that Apple took it. Red says what's missing on the run's own page. An app's first build stays red until he accepts Apple's invite, once.
+1. A pull request that touches `kit/` or an app runs `check.yml` on GitHub's Macs with Xcode 27. The tip and Eachie's listening are checked on the Macs before those, because they need an older iOS (`kit/bin/simulator` says why). The pictures are the run's downloads, by app. On a public repo these cost nothing.
+2. Merging it builds the app and sends it to TestFlight by itself (`<app>-testflight.yml`), and the run says which of Apple's kits it was made with (`iphoneos27…`: Apple takes nothing older from April 2027). His phone updates it from there. **Green means Apple says he can open that build**, not only that Apple took it. Red says what's missing on the run's own page. An app's first build stays red until he accepts Apple's invite, once.
 3. `keep-fresh.yml` sends every app again on the 1st of each month, because a TestFlight build stops opening after 90 days.
 
 It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. It's the team's Admin key, the one khglynn/festival-navigator uses too.
