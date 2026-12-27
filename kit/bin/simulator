@@ -20,14 +20,25 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 HOST="$(/usr/libexec/PlistBuddy -c "Print :KHGSite" "$ROOT/apps/$NAME/Generated/App-Info.plist" | sed -E 's|https://([^/]+).*|\1|')"
 
 echo "== $(xcodebuild -version | tr '\n' ' ')"
-# The newest iOS's plain iPhone, which has a Dynamic Island.
-phone() { xcrun simctl list devices available -j | python3 -c '
-import json, re, sys
-under = tuple(map(int, sys.argv[1].split("."))) if sys.argv[1:] else (999, 0)
-found = [(tuple(map(int, re.findall(r"iOS-(\d+)-(\d+)", os)[0])), d) for os, ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
-newest = max(v for v, _ in found if v < under)
-one = min((d for v, d in found if v == newest), key=lambda d: (len(d["name"]), d["name"]))
-print(one["name"], newest, file=sys.stderr); print(one["udid"])' "$@"; }
+# Kevin's own phone, on the newest iOS here that runs on one, or the newest before the iOS it's given. So a picture is what he'd see.
+# GitHub's Macs have no iPhone of that size made up already, so this makes it.
+KIND="iPhone 15 Pro Max"
+phone() {
+  local os udid
+  read -r os udid <<< "$(xcrun simctl list -j | python3 -c '
+import json, sys
+kind, under = sys.argv[1], tuple(map(int, sys.argv[2].split(".")))
+here = json.load(sys.stdin)
+runs = [(tuple(map(int, one["version"].split("."))), one["identifier"]) for one in here["runtimes"]
+        if one["isAvailable"] and ".iOS-" in one["identifier"] and any(d["name"] == kind for d in one["supportedDeviceTypes"])]
+runs = [one for one in runs if one[0] < under]
+if not runs: sys.exit(f"no iOS before {sys.argv[2]} on this Mac runs on an {kind}")
+version, os = max(runs)
+print(f"   {kind}, iOS", ".".join(map(str, version)), file=sys.stderr)
+print(os, next((d["udid"] for d in here["devices"].get(os, []) if d["name"] == kind and d["isAvailable"]), ""))' "$KIND" "${1:-999}")"
+  [ -n "$os" ] || return 1
+  echo "${udid:-$(xcrun simctl create "$KIND" "com.apple.CoreSimulator.SimDeviceType.${KIND// /-}" "$os")}"
+}
 MAIN="$(phone)" UDID="$MAIN"
 use() {  # one Simulator at a time: a GitHub Mac is small
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
