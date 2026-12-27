@@ -44,9 +44,10 @@ targetTemplates:
     sources: [ShopChecks, Shell/Shop.swift, Shell/AppleTill.swift]
     settings:
       base: { GENERATE_INFOPLIST_FILE: YES }
-  # The app opened and used in the Simulator (kit/bin/simulator).
+  # The app opened and used in the Simulator (kit/bin/simulator): the app's own steps, and its icon on the Home Screen.
   Checks:
     type: bundle.ui-testing
     platform: iOS
+    sources: [test/Checks]
     settings:
       base: { GENERATE_INFOPLIST_FILE: YES }

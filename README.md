@@ -32,7 +32,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/Shell/Files.swift` | A file a page offers to download, handed to the share sheet |
 | `kit/app.yml` | What every app's Xcode project has in common |
 | `kit/bin/project <app>` | Makes the Xcode project. It's never checked in |
-| `kit/bin/simulator <app>` | Opens the app in the Simulator, uses it, cuts the signal, and takes pictures |
+| `kit/bin/simulator <app>` | Opens the app in the Simulator, uses it, cuts the signal, and takes pictures, its icon on the Home Screen among them (`kit/test/Checks/`) |
 | `kit/bin/carry <app>` | Puts the live site's files in an app that carries them. `project` runs it |
 | `kit/bin/keeps-up` | Does such an app take a change from its live site? `simulator` runs it |
 | `kit/test/site-store` | Tests `SiteStore.swift` on any Mac, with no Xcode |
@@ -44,7 +44,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/test/store.test.mjs` | Tests every listing and those two scripts, against a stand-in for Apple |
 | `kit/bin/testflight <app>` | Builds, signs and sends it, then waits until he can open it. The top of the file says how signing works and why |
 | `apps/<app>/project.yml` | That app's name, site, permissions and parts |
-| `apps/<app>/App/` | Its icon, colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
+| `apps/<app>/App/` | Its icon (flat 1024 px squares: `icon.png`, and where there's one, `icon-dark.png` and `icon-tinted.png`), colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
 | `apps/<app>/Checks/` | What the Simulator run does with it |
 | `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
