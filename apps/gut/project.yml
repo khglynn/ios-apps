@@ -22,6 +22,17 @@ targets:
         NSSpeechRecognitionUsageDescription: Turns what you say into words.
         NSCameraUsageDescription: So you can take a photo and add it.
         NSPhotoLibraryAddUsageDescription: Saves a picture you press and hold to your photos.
+        # Under Apple's own questions, after the page has asked in its words (App/Phone.swift).
+        NSHealthShareUsageDescription: Puts stairs, walking and time in daylight beside how you feel, in your own Gut.
+        # Nothing here writes to Health but a check in the Simulator. Apple turns a build away that could and doesn't say why.
+        NSHealthUpdateUsageDescription: Gut never adds anything to Health.
+        NSLocationWhenInUseUsageDescription: Notes the places you stop and when, in your own Gut. Never the way between.
+        NSLocationAlwaysAndWhenInUseUsageDescription: With Always, iOS tells Gut when you stop somewhere. Without it, Gut hears of none.
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
   Checks:
     templates: [Checks]
     sources: [Checks]
