@@ -104,6 +104,7 @@ trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitH
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //') testItsIcon; do
   case "$one" in *Store*|*OutLoud*) IOS=older ;; *) IOS=newest ;; esac
+  [ "$one" != test1_ASetAndItsRest ] || IOS="${ONLY:-newest}"   # TRYING OUT: the bell on both Macs, to tell iOS 27 from the site
   [ "${ONLY:-$IOS}" = "$IOS" ] || continue
   SUITE=Checks; [ "$one" != testItsIcon ] || SUITE=HomeScreen
   case "$one" in
@@ -122,7 +123,14 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
     PASSED=1
     build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
     kill "$LISTENING" 2> /dev/null || true; wait "$LISTENING" 2> /dev/null || true
-    [ -z "$PASSED" ] || rm -f "$OUT/$one, $go go, the phone.log"
+    if [ "$one" = test1_ASetAndItsRest ]; then                   # TRYING OUT: does any notification show on this lock screen?
+      xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate 'subsystem CONTAINS[c] "usernotifications"' > "$OUT/$go go, pushed, the phone.log" 2>&1 & LISTENING=$!
+      for level in active time-sensitive; do
+        printf '{"aps":{"alert":{"title":"Pushed %s","body":"by the check"},"sound":"default","interruption-level":"%s"}}' "$level" "$level" | xcrun simctl push "$UDID" "$ID" - || true
+        sleep 12; xcrun simctl io "$UDID" screenshot "$OUT/$go go, pushed $level.png" > /dev/null 2>&1 || true
+      done
+      kill "$LISTENING" 2> /dev/null || true; wait "$LISTENING" 2> /dev/null || true
+    else [ -z "$PASSED" ] || rm -f "$OUT/$one, $go go, the phone.log"; fi
     if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
     xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
     python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
