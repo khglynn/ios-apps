@@ -66,8 +66,9 @@ use() {  # one Simulator at a time: a GitHub Mac is small
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
   UDID="$1"
   for _ in first second; do
-    local started=""
-    ! xcrun simctl boot "$UDID" 2> /dev/null || started=1            # it says no when it's on already
+    local started=1
+    ! xcrun simctl list devices | grep -F "$UDID" | grep -q "(Booted)" || started=""
+    xcrun simctl boot "$UDID" 2> /dev/null || true
     if at_most 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; then [ -z "$RINGS" ] || [ -z "$started" ] || bell; return 0; fi
     xcrun simctl shutdown "$UDID" 2> /dev/null || true
   done
