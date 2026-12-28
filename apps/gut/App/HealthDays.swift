@@ -57,8 +57,12 @@ struct Ask: Codable, Equatable {
     /// it's done.
     func watch(_ ask: Ask, heard: @escaping @MainActor () async -> Void) {
         for type in types(ask) where watched.insert(type.identifier).inserted {
-            store.execute(HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
-                guard error == nil else { return done() }
+            store.execute(HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, done, error in
+                guard error == nil else {
+                    // Not allowed yet, say. It's tried again the next time the page or a yes asks for it.
+                    Task { @MainActor in self?.watched.remove(type.identifier) }
+                    return done()
+                }
                 Task { await heard(); done() }
             })
             store.enableBackgroundDelivery(for: type, frequency: .hourly) { _, _ in }

@@ -29,13 +29,14 @@ import WebKit
             switch what {
             case "send":
                 guard let ask = try? JSONDecoder().decode(Ask.self, from: JSONSerialization.data(withJSONObject: message)) else { return }
-                if ask != Kept.now.ask { Kept.change { $0.ask = ask; $0.healthThrough = nil } }     // a new number brings its own past
+                if ask != Kept.now.ask { Kept.change { $0.ask = ask; $0.healthThrough = nil } }
                 if await health.standing(ask) == "asked" { watchHealth() }
                 await tell()
                 await send(hurry: true)
             case "state": await tell()
             case "health":
                 guard let ask = Kept.now.ask, await health.askFor(ask) else { return await tell() }
+                Kept.change { $0.healthThrough = nil }         // what he has just allowed brings its own past too
                 watchHealth()
                 await tell()
                 await send(hurry: true)
@@ -139,12 +140,22 @@ struct Kept: Codable {
     var landed: Date?
     /// Stops the site hasn't got, or has only the start of.
     var stops: [Stop] = []
-    /// The last place iOS said he'd moved to, and since when he has moved with no stop to show for it.
-    var at: [Double]?, moved: Date?
+    /// The last stop's spot (till there's one, the first iOS gave), and the first and last time since that he was miles from it with no other stop to show for it.
+    var at: [Double]?, away: [Date] = []
 
-    @MainActor static private(set) var now: Kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
+    @MainActor static private(set) var now: Kept = read() ?? Kept()
+    /// The file is there and can't be read: the phone hasn't been unlocked since it was started. Writing then would lose what's in it.
+    @MainActor private static var shut = false
+    @MainActor private static func read() -> Kept? {
+        shut = false
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
+        guard let data = try? Data(contentsOf: file) else { shut = true; return nil }
+        return try? JSONDecoder().decode(Kept.self, from: data)
+    }
     @MainActor static func change(_ how: (inout Kept) -> Void) {
+        if shut, var was = read() { was.stops += now.stops; now = was }
         how(&now)
+        guard !shut else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(now).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

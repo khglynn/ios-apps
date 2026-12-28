@@ -27,7 +27,7 @@ targets:
         # Nothing here writes to Health but a check in the Simulator. Apple turns a build away that could and doesn't say why.
         NSHealthUpdateUsageDescription: Gut never adds anything to Health.
         NSLocationWhenInUseUsageDescription: Notes the places you stop and when, in your own Gut. Never the way between.
-        NSLocationAlwaysAndWhenInUseUsageDescription: With Always, Gut hears of a stop by itself. Without it, only while it's open, which misses nearly all of them.
+        NSLocationAlwaysAndWhenInUseUsageDescription: With Always, iOS tells Gut when you stop somewhere. Without it, Gut hears of none.
     entitlements:
       path: Generated/App.entitlements
       properties:

@@ -15,8 +15,8 @@ struct Stop: Codable, Equatable {
 }
 
 /// Where he was, as places and times: iOS works out by itself when someone stops somewhere and wakes the app to say so. The way
-/// between is never asked for. iOS also wakes it when he has moved a third of a mile or so, which is only a chance to send; of
-/// where that was, just the last one is kept, on the phone, to tell a move from none.
+/// between is never asked for. iOS also wakes it when he has moved a third of a mile or so. That's a chance to send, and where it
+/// was isn't kept: only when he was last miles from the last stop, to notice if iOS has quit telling of them.
 @MainActor final class Stops: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private let heard: () async -> Void, changed: () async -> Void
@@ -47,9 +47,13 @@ struct Stop: Codable, Equatable {
         }
     }
 
-    /// No news is good news, unless he has been on the move for a day and iOS hasn't told of one stop. Then it has quit telling, and
-    /// the site has to hear nothing to be able to say so.
-    var well: Bool { standing == "always" && Kept.now.moved.map { Date.now.timeIntervalSince($0) < 86_400 } ?? true }
+    /// No news is good news, unless he has been miles away on two days running and iOS hasn't told of one stop. Then it has quit
+    /// telling, and the site has to hear nothing to be able to say so.
+    var well: Bool {
+        guard standing == "always" else { return false }
+        guard let first = Kept.now.away.first, let last = Kept.now.away.last else { return true }
+        return last.timeIntervalSince(first) < 86_400
+    }
 
     /// iOS asks in two steps: while the app is open, and then the one this needs, always.
     func ask() {
@@ -83,7 +87,8 @@ struct Stop: Codable, Equatable {
 
     private func keep(_ stop: Stop) {
         Kept.change {
-            $0.moved = nil
+            $0.at = [stop.lat, stop.lon]
+            $0.away = []
             $0.stops.removeAll { $0.isSame(as: stop) }
             $0.stops = ($0.stops + [stop]).suffix(1000)
         }
@@ -104,10 +109,9 @@ struct Stop: Codable, Equatable {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations places: [CLLocation]) {
         guard let now = places.last else { return }
         MainActor.assumeIsolated {
-            let was = Kept.now.at.map { CLLocation(latitude: $0[0], longitude: $0[1]) }
-            Kept.change {
-                if let was, now.distance(from: was) > 500, $0.moved == nil { $0.moved = .now }
-                $0.at = [now.coordinate.latitude, now.coordinate.longitude]
+            guard let at = Kept.now.at else { return Kept.change { $0.at = [now.coordinate.latitude, now.coordinate.longitude] } }
+            if now.horizontalAccuracy >= 0, now.distance(from: CLLocation(latitude: at[0], longitude: at[1])) - now.horizontalAccuracy > 3000 {
+                Kept.change { $0.away = [$0.away.first ?? .now, .now] }
             }
             Task { await heard() }
         }
