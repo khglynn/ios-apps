@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SDK="$(xcrun --sdk macosx --show-sdk-path)" ios="System/iOSSupport"
 check() { # check <iOS version> <files...>
   local floor="$1"; shift
-  swiftc -typecheck -parse-as-library -swift-version 5 -module-name App -sdk "$SDK" -target "$(uname -m)-apple-ios$floor-macabi" \
+  swiftc -typecheck -parse-as-library -swift-version 5 -enable-bare-slash-regex -module-name App -sdk "$SDK" -target "$(uname -m)-apple-ios$floor-macabi" \
     -Fsystem "$SDK/$ios/System/Library/Frameworks" -I "$SDK/$ios/usr/lib/swift" "$@"
 }
 # Xcode makes these three from each app's colour folder.

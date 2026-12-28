@@ -35,7 +35,7 @@ import UIKit
         guard following == nil, round?.waits == true, let asker else { return }
         let app = UIApplication.shared, more = app.beginBackgroundTask(withName: "the answer")
         following = Task {
-            while !Task.isCancelled, let now = round, now.waits, app.backgroundTimeRemaining > 7 {
+            while !Task.isCancelled, let now = round, now.waits, app.backgroundTimeRemaining > 10 {      // a look and the wait after it take 7 at the most
                 if let next = await Self.look(now, asker), !Task.isCancelled, next != now { round = next; show() }
                 try? await Task.sleep(for: .seconds(2))
             }
@@ -53,7 +53,7 @@ import UIKit
         guard var parts = URLComponents(url: App.site, resolvingAgainstBaseURL: false) else { return nil }
         parts.path = "/api/iphone"
         parts.queryItems = [URLQueryItem(name: "session", value: round.id)]
-        var asks = URLRequest(url: parts.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        var asks = URLRequest(url: parts.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
         asks.setValue(asker.phone, forHTTPHeaderField: "X-Device-ID")
         guard let (data, answer) = try? await URLSession.shared.data(for: asks), (answer as? HTTPURLResponse)?.statusCode == 200,
               let file = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }

@@ -25,7 +25,7 @@ import WebKit
       const now = Date.now();
       send({ pictures });
       send({ glance: { next: [{ from: 0, title: 'Push', line: 'Day 1 of 5 · 37 min', why: 'Chest, shoulders and triceps are rested', brief: 'You’re rested for it', light, dark, art: slug }] } });
-      send({ rest: { day: 'Push', name: 'Cable Fly Crossovers', line: 'Set 2 of 3, 30 lb × 12', from: now, until: now + 170000, up: false, light, dark, art: slug } });
+      send({ rest: { day: 'Push', name: 'Cable Fly Crossovers', line: 'Set 2 of 3, 30 lb × 12', from: now, until: now + 110000, up: false, light, dark, art: slug } });
       const said = document.createElement('button'); said.textContent = 'All said'; said.style.cssText = 'position:fixed;left:8px;top:60px;z-index:99999';
       document.body.append(said);
     })();
