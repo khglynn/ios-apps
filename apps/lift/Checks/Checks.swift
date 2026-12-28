@@ -54,6 +54,7 @@ final class Checks: XCTestCase {
         picture("9 the island says LIFT")
         addWidget(of: "Lift", size: 1, as: "10 the wide widget")
         addWidget(of: "Lift", size: 0, as: "11 the small widget")
+        lookOnTheLockScreen(for: "Lift", as: "14 the lock screen's widget")
     }
 
     func test3_NoSignal_InTheMiddleOfAWorkout() {

@@ -67,7 +67,7 @@ private struct Wide: View {
                 Color(hex: next.dark).frame(width: words)
                 Lip(ground: Color(hex: next.dark)).frame(width: 46, height: box.size.height).offset(x: words - 14)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(next.title.uppercased()).font(.poster(58)).foregroundStyle(Color(hex: next.light)).lineLimit(1).minimumScaleFactor(0.35).frame(height: 48)
+                    Text(next.title.uppercased()).font(.poster(58)).foregroundStyle(Color(hex: next.light)).lineLimit(1).minimumScaleFactor(0.35).fixedSize(horizontal: false, vertical: true).frame(height: 46)
                     Text(next.line).font(.barlow(14)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8).padding(.top, 8)
                     Spacer(minLength: 4)
                     Text(next.why).font(.barlow(12.5)).foregroundStyle(Color(hex: "#c9d3e6")).lineLimit(4).minimumScaleFactor(0.75)
@@ -90,9 +90,9 @@ private struct Square: View {
                 Text(next.line).font(.barlow(13.5)).foregroundStyle(.white).minimumScaleFactor(0.75)
             }
             .lineLimit(1)
-            .padding(EdgeInsets(top: 26, leading: 10, bottom: 13, trailing: 10))
+            .padding(EdgeInsets(top: 14, leading: 10, bottom: 12, trailing: 10))
             .frame(maxWidth: .infinity)
-            .background(LinearGradient(colors: [.clear, Color(hex: next.dark)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.6)))
+            .background(LinearGradient(colors: [.clear, Color(hex: next.dark)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.5)))
         }
     }
 }

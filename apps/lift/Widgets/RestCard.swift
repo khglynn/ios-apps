@@ -48,7 +48,7 @@ private struct Clock: View {
     }
 }
 
-/// The workout's animal. While a rest runs down, the one that's awake shows through as far up as the rest has come.
+/// The workout's animal, awake. While a rest runs down it's under the one that's asleep, which goes from the feet up as the rest does.
 private struct Animal: View {
     let clock: Clock
     private var resting: Bool { clock.running != nil && !clock.rest.up }
@@ -56,25 +56,29 @@ private struct Animal: View {
     var body: some View {
         Color(hex: clock.rest.dark).overlay {
             if clock.rest.art != nil {
-                Sent(resting ? "rest-asleep" : "rest-awake")
-                if resting, let running = clock.running { Sent("rest-awake").mask { Rise(running: running) } }
+                Sent("rest-awake")
+                if resting, let running = clock.running {
+                    // Three deep, each a little further down than the last, so where the light has got to has a soft edge.
+                    ForEach([(0.4, 18.0), (0.55, 9.0), (1.0, 0.0)], id: \.1) { deep, down in Sent("rest-asleep").opacity(deep).mask { Asleep(running: running).offset(y: down) } }
+                }
                 // Most of them have a dark middle, for lettering. An owl's face doesn't, so the words bring their own.
                 EllipticalGradient(colors: [Color(hex: clock.rest.dark).opacity(0.94), Color(hex: clock.rest.dark).opacity(0)], center: UnitPoint(x: 0.5, y: 0.88), startRadiusFraction: 0.12, endRadiusFraction: 0.6)
             }
         }
     }
 }
-/// iOS moves a progress bar by itself and nothing else, so this is one on its end, as wide as the card.
-private struct Rise: View {
+/// iOS moves a progress bar by itself and nothing else, so this is one hung from the top, as wide as the card, that shrinks as the rest runs
+/// out. The part of a bar that's empty can be seen through and isn't quite clear: here that only dims what's awake a little.
+private struct Asleep: View {
     let running: ClosedRange<Date>
     var body: some View {
         GeometryReader { box in
-            ProgressView(timerInterval: running, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+            ProgressView(timerInterval: running, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                 .progressViewStyle(.linear)
                 .tint(.black)
                 .frame(width: box.size.height, height: 4)
                 .scaleEffect(x: 1.06, y: box.size.width / 3)
-                .rotationEffect(.degrees(-90))
+                .rotationEffect(.degrees(90))
                 .position(x: box.size.width / 2, y: box.size.height / 2)
         }
     }
@@ -126,19 +130,21 @@ private struct Card: View {
     }
 }
 
-/// Held open, its first 37 points are the camera's, so it's all below them, and the animal comes up out of the black.
+/// Held open, its first 37 points are the camera's, and iOS keeps a margin of black at the sides. So the animal comes up out of the black.
 private struct Opened: View {
     let clock: Clock
     var body: some View {
         ZStack(alignment: .bottom) {
-            Animal(clock: clock).mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.4)))
+            Animal(clock: clock)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.14), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             VStack(spacing: 0) {
                 clock.font(.meltClock(70)).multilineTextAlignment(.center).frame(maxWidth: .infinity).frame(height: 68)
                 Words(rest: clock.rest, size: 21)
             }
-            .padding(.bottom, 14)
+            .padding(.bottom, 6)
         }
-        .frame(height: 124)
+        .frame(height: 118)
     }
 }
 

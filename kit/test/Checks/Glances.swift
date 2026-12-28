@@ -43,6 +43,34 @@ extension XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(1)
     }
+    /// Puts the app's widget under the clock on the lock screen, for its picture. Nothing fails here: the way there is iOS's own, by touch,
+    /// it moves from one iOS to the next, and a check that leans on it would break for nothing.
+    func lookOnTheLockScreen(for name: String, as picture: String) {
+        let places = [phone, XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")]
+        func tap(_ words: String...) -> Bool {
+            for place in places {
+                let one = place.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", words)).firstMatch
+                if one.waitForExistence(timeout: 6) { one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2); return true }
+            }
+            print("no \(words) on the way to the lock screen's widgets")
+            return false
+        }
+        func touch(_ x: Double, _ y: Double, for seconds: Double = 0.1) { phone.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).press(forDuration: seconds); sleep(2) }
+        lock()
+        touch(0.5, 0.45, for: 2)
+        take(picture + ", held")
+        guard tap("Customize") else { return }
+        _ = tap("Lock Screen", "Customize Lock Screen")
+        if !tap("Add Widgets", "Add widgets", "Widgets") { touch(0.5, 0.28) }
+        take(picture + ", adding")
+        guard tap(name) else { return }
+        take(picture + ", its widgets")
+        touch(0.5, 0.72)
+        _ = tap("Close", "close")
+        _ = tap("Done")
+        lock()
+        take(picture)
+    }
     /// Off, and on again to look at it.
     func lock() { for _ in 1...2 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2) } }
 

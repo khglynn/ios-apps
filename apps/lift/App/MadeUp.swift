@@ -21,7 +21,7 @@ import WebKit
       const cut = (w, h, across, down, more) => { const tall = h * k * 1.06, zoom = (across * k * DATA.worlds[slug].tall) / tall;
         return LIFT.world.strike(slug, { wide: w * k, tall: h * k, pose: { let: 0, zoom, shift: down * tall * zoom - .3 * tall * (zoom - 1), ...more } }); };
       const pictures = { 'rest-asleep': await cut(card, 160, card, .13, { awake: 0 }), 'rest-awake': await cut(card, 160, card, .13, { awake: 1 }), 'rest-eye': await cut(40, 29, 62, .045, { awake: 1 }),
-        'next-wide': await cut(236, 170, 236, .03, { awake: 1 }), 'next-square': await cut(170, 170, 170, .03, { awake: 1, let: 1, crest: 1, crestY: 170 * k * .68, crestH: 170 * k * .4 }) };
+        'next-wide': await cut(236, 170, 236, .03, { awake: 1 }), 'next-square': await cut(170, 170, 170, .03, { awake: 1, let: 1, crest: 1, crestY: 170 * k * .57, crestH: 170 * k * .42 }) };
       const now = Date.now();
       send({ pictures });
       send({ glance: { next: [{ from: 0, title: 'Push', line: 'Day 1 of 5 · 37 min', why: 'Chest, shoulders and triceps are rested', brief: 'You’re rested for it', light, dark, art: slug }] } });
