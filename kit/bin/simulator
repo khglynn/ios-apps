@@ -51,13 +51,21 @@ UDID="$MAIN"
 # Stops a command that's still going after so many seconds; it ends with 142 then. GitHub's first Macs with Xcode 27 hang about four times
 # in ten (actions/runner-images#15374), and one stuck go used up the whole 90 minutes.
 at_most() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+# A phone's notification service can come up long after the phone does: 14 minutes, on one of GitHub's Macs with iOS 27 (December 28,
+# 2026). This gets its answer once the service is there. It isn't shown on a phone where nobody has said yes to the app yet.
+bell() {
+  xcrun simctl install "$UDID" "$BUILT"
+  echo '{"aps":{"alert":"Is anybody there?"}}' | at_most 1200 xcrun simctl push "$UDID" "$ID" - > /dev/null || echo "   the phone's notification service never answered"
+}
+RINGS="$(grep -l "import UserNotifications" "$ROOT/apps/$NAME"/App/*.swift || true)"
 use() {  # one Simulator at a time: a GitHub Mac is small
   [ -n "$1" ] || exit 1             # there's no such phone on this Mac, and phone said so
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
   UDID="$1"
   for _ in first second; do
-    xcrun simctl boot "$UDID" 2> /dev/null || true
-    ! at_most 600 xcrun simctl bootstatus "$UDID" -b > /dev/null || return 0
+    local started=""
+    ! xcrun simctl boot "$UDID" 2> /dev/null || started=1            # it says no when it's on already
+    if at_most 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; then [ -z "$RINGS" ] || [ -z "$started" ] || bell; return 0; fi
     xcrun simctl shutdown "$UDID" 2> /dev/null || true
   done
   echo "the Simulator didn't start in 10 minutes, twice over"; exit 1
@@ -111,7 +119,6 @@ trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitH
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //') testItsIcon; do
   case "$one" in *Store*|*OutLoud*) IOS=older ;; *) IOS=newest ;; esac
-  [ "$one" != test1_ASetAndItsRest ] || IOS="${ONLY:-newest}"   # TRYING OUT: the bell on both Macs, to tell iOS 27 from the site
   [ "${ONLY:-$IOS}" = "$IOS" ] || continue
   SUITE=Checks; [ "$one" != testItsIcon ] || SUITE=HomeScreen
   case "$one" in
@@ -127,21 +134,12 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
     [ "$go" = first ] || { xcrun simctl shutdown "$UDID" 2> /dev/null || true; use "$UDID"; }
     # Before each go: a second go on a phone that opened it in the first would prove nothing.
     case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
-    # What the phone has to say about notifications meanwhile, kept only of a go that failed: nothing else tells why one never came.
-    xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate 'subsystem CONTAINS[c] "usernotifications" OR eventMessage BEGINSWITH "KHG "' > "$OUT/$one, $go go, the phone.log" 2>&1 & LISTENING=$!
     PASSED=1 ENDED=0
     LIMIT=900 build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || { ENDED=$? PASSED=""; }
-    kill "$LISTENING" 2> /dev/null || true; wait "$LISTENING" 2> /dev/null || true
-    if [ "$one" = test1_ASetAndItsRest ]; then                   # TRYING OUT: does any notification show on this lock screen?
-      xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate 'subsystem CONTAINS[c] "usernotifications"' > "$OUT/$go go, pushed, the phone.log" 2>&1 & LISTENING=$!
-      for level in active time-sensitive; do
-        printf '{"aps":{"alert":{"title":"Pushed %s","body":"by the check"},"sound":"default","interruption-level":"%s"}}' "$level" "$level" | xcrun simctl push "$UDID" "$ID" - || true
-        sleep 12; xcrun simctl io "$UDID" screenshot "$OUT/$go go, pushed $level.png" > /dev/null 2>&1 || true
-      done
-      kill "$LISTENING" 2> /dev/null || true; wait "$LISTENING" 2> /dev/null || true
-    else [ -z "$PASSED" ] || rm -f "$OUT/$one, $go go, the phone.log"; fi
     [ "$ENDED" != 142 ] || echo "   it was still going after 15 minutes, so it was stopped"
     if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
+    # Nothing else tells why a notification never came.
+    [ -n "$PASSED" ] || [ -z "$RINGS" ] || at_most 180 xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'subsystem CONTAINS[c] "usernotifications" OR eventMessage BEGINSWITH "KHG "' > "$OUT/$one, $go go, the phone.log" 2>&1 || true
     xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
     python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
     [ -z "$PASSED" ] || break

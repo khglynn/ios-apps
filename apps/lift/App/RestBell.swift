@@ -14,12 +14,15 @@ private struct Rest: Decodable, Equatable {
 
 /// The end of a rest, with the phone locked or another app up: a notification that buzzes and says which set is next. It's handed to
 /// iOS as soon as the rest starts, so nothing of ours has to be running when it ends.
+///
+/// Whatever is asked of iOS here is asked away from the main thread, one thing after the other. On iOS 27 even "forget the last one"
+/// waits for the phone's own notification service, and one that had only just started kept it waiting for minutes, with Lift's
+/// screen blank all the while (December 28, 2026).
 @MainActor final class RestBell: NSObject, Feature, UNUserNotificationCenterDelegate {
-    private let center = UNUserNotificationCenter.current()
-    private var now: Rest?
+    private var now: Rest?, last: Task<Void, Never>?, time = UIBackgroundTaskIdentifier.invalid
 
     func start() {
-        center.delegate = self
+        UNUserNotificationCenter.current().delegate = self
         #if DEBUG
         // A rest this many seconds long, for the Simulator check, until the live site has the file that tells the app of one
         // (site/public/app.js in khglynn/wkt). Once it does, this can go, and `siteTells` in Checks.swift with it.
@@ -33,25 +36,42 @@ private struct Rest: Decodable, Equatable {
         guard let said = message["rest"] else { return }
         now = (said as? [String: Any]).flatMap { try? JSONDecoder().decode(Rest.self, from: JSONSerialization.data(withJSONObject: $0)) }
         UIApplication.shared.isIdleTimerDisabled = now != nil      // the screen stays on in the middle of a workout
-        Task { [now] in await ring(for: now) }
+        last = Task { [now, last] in
+            await last?.value
+            if now == self.now { await ring(for: now) }           // or something newer has been said, and it's next
+        }
     }
 
     private func ring(for rest: Rest?) async {
-        center.removePendingNotificationRequests(withIdentifiers: ["rest"])
-        center.removeDeliveredNotifications(withIdentifiers: ["rest"])
+        // Put away the moment a set is done, Lift gets a little longer from iOS to finish this.
+        time = UIApplication.shared.beginBackgroundTask(withName: "rest") { [weak self] in self?.finished() }
+        defer { finished() }
+        await Self.away {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["rest"])
+        }
         guard let rest, let ends = rest.ends else { return }
         // Asked the first time there's a rest to ring for, and he may take a while to answer.
-        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true, rest == now, ends.timeIntervalSinceNow > 1 else { return }
-        let content = UNMutableNotificationContent()
-        content.title = "Rest is over"
-        content.body = "\(rest.name), \(rest.line.prefix(1).lowercased() + rest.line.dropFirst())"
-        content.sound = .default
-        content.interruptionLevel = .timeSensitive               // a Focus for working out would hold it back otherwise
-        do {
-            try await center.add(UNNotificationRequest(identifier: "rest", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: ends.timeIntervalSinceNow, repeats: false)))
-            NSLog("KHG bell: set for %@", "\(ends)")
-        } catch { NSLog("KHG bell: iOS wouldn't take it, %@", "\(error)") }
+        let may = await Self.away { (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true }
+        guard may, rest == now, ends.timeIntervalSinceNow > 1 else { return }
+        await Self.away {
+            let content = UNMutableNotificationContent()
+            content.title = "Rest is over"
+            content.body = "\(rest.name), \(rest.line.prefix(1).lowercased() + rest.line.dropFirst())"
+            content.sound = .default
+            content.interruptionLevel = .timeSensitive           // a Focus for working out would hold it back otherwise
+            let when = UNTimeIntervalNotificationTrigger(timeInterval: max(1, ends.timeIntervalSinceNow), repeats: false)
+            do {
+                try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "rest", content: content, trigger: when))
+                NSLog("KHG bell: set for %@", "\(ends)")
+            } catch { NSLog("KHG bell: iOS wouldn't take it, %@", "\(error)") }
+        }
     }
+    private func finished() {
+        if time != .invalid { UIApplication.shared.endBackgroundTask(time) }
+        time = .invalid
+    }
+    private static func away<T: Sendable>(_ work: @escaping @Sendable () async -> T) async -> T { await Task.detached(operation: work).value }
 
     /// With Lift up the page shows it's over, so it only buzzes.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void) {
