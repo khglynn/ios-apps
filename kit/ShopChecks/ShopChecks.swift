@@ -122,15 +122,15 @@ import XCTest
         XCTAssert(so(), "\(otherwise), not on the next look either. \(had). The page was told: \(told)", line: line)
         print("\(otherwise), and the next look had it right. \(had). The page was told: \(told)")
     }
-    /// Stops it the way Settings would, and waits until Apple's own list says so: from there on it's the app that has to notice. It's the
-    /// newest month that's stopped: Apple's test store doesn't promise what order it lists them in, and stopping the last on the list now
-    /// and then left it renewing (December 27 and 28, 2026).
+    /// Stops it the way Settings would, and waits until Apple's own list says so: from there on it's the app that has to notice. Every
+    /// month there's been is told, because Apple's test store goes by one of them and doesn't say which: the last on its list nearly
+    /// always worked, and the newest never did (December 28, 2026).
     private func stopRenewing() async throws {
         for _ in 0..<10 {
-            try apple.disableAutoRenewForTransaction(identifier: XCTUnwrap(apple.allTransactions().max { $0.purchaseDate < $1.purchaseDate }).identifier)
+            for one in apple.allTransactions() { try apple.disableAutoRenewForTransaction(identifier: one.identifier) }
             for _ in 0..<10 { if await AppleTill().monthly()?.renews == false { return }; try await Task.sleep(for: .milliseconds(100)) }
         }
-        XCTFail("Apple's test store never stopped it")
+        XCTFail("Apple's test store never stopped it. \(await apples())")
     }
     private static var heard = 0, missed = 0
     /// Whether Apple has nothing left that the app hasn't finished, within ten seconds.
