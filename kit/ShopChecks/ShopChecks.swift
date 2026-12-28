@@ -124,7 +124,7 @@ import XCTest
     }
     /// Stops it the way Settings would, and waits until Apple's own list says so: from there on it's the app that has to notice. Every
     /// month there's been is told, because Apple's test store goes by one of them and doesn't say which: the last on its list nearly
-    /// always worked, and the newest never did (December 28, 2026).
+    /// always worked, and the newest once in four (December 28, 2026).
     private func stopRenewing() async throws {
         for _ in 0..<10 {
             for one in apple.allTransactions() { try apple.disableAutoRenewForTransaction(identifier: one.identifier) }
