@@ -133,19 +133,26 @@ final class Checks: XCTestCase {
         picture("16 no signal")
     }
 
+    /// Yes to everything on Apple's own sheet.
     private func allowHealth(picture name: String? = nil) {
-        // Apple's sheet is another app's, drawn over this one.
-        func find(_ label: String) -> XCUIElement? {
-            let said = NSPredicate(format: "label BEGINSWITH %@", label)
-            return [app, XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")].lazy
-                .map { $0.descendants(matching: .any).matching(said).firstMatch }.first { $0.waitForExistence(timeout: 10) }
-        }
-        guard let all = find("Turn On All") else { picture("no sheet from Health"); return XCTFail("Health's sheet never came") }
+        let all = app.cells["UIA.Health.AuthSheet.AllCategoryButton"].firstMatch, allow = app.buttons["UIA.Health.Allow.Button"].firstMatch
+        guard all.waitForExistence(timeout: 30) else { picture("no sheet from Health"); return XCTFail("Health's sheet never came") }
         sleep(2)
         if let name { picture(name) }
-        all.tap()
-        guard let allow = find("Allow") else { picture("no Allow"); return XCTFail("nothing to say yes with") }
-        allow.tap()
+        // The sheet is another app's, and says where its things are as if it began at the top of the screen. It begins lower, by as
+        // much as it's shorter (seen on iOS 26, December 28, 2026).
+        let lower = app.frame.height - app.tables.firstMatch.frame.height
+        for drop in [lower, 0] where !allow.isEnabled {
+            tap(all, lower: drop)
+            sleep(1)
+            if allow.isEnabled { tap(allow, lower: drop) }
+        }
+        if allow.waitForNonExistence(timeout: 10) { return }
+        picture("Health's sheet stayed")
+        XCTFail("nothing on Health's sheet took a tap")
+    }
+    private func tap(_ one: XCUIElement, lower: CGFloat) {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: one.frame.midX, dy: one.frame.midY + lower)).tap()
     }
     /// What the site has been sent, looked at until it's there: the app sends by itself, when it's ready.
     private func looksFor(_ some: String) {
