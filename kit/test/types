@@ -20,5 +20,5 @@ check 15.0 "$ROOT"/kit/Shell/{Shop,ShopDoor,AppleTill}.swift && echo "PASS  the 
 for app in "${@:-voting}"; do
   # Lock screen cards came to this Mac form of the frameworks long after the iPhone.
   floor=18.0; ! grep -qs "import ActivityKit" "$ROOT/apps/$app"/App/*.swift || floor=27.3
-  check "$floor" "$colours" "$ROOT"/kit/Shell/*.swift "$ROOT/apps/$app"/App/*.swift $(ls -d "$ROOT/apps/$app"/Shared/*.swift 2> /dev/null) && echo "PASS  $app"
+  check "$floor" "$colours" "$ROOT"/kit/{Shell,Glance}/*.swift "$ROOT/apps/$app"/App/*.swift $(ls -d "$ROOT/apps/$app"/Shared/*.swift 2> /dev/null) && echo "PASS  $app"
 done

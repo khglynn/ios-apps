@@ -16,7 +16,7 @@ targetTemplates:
   App:
     type: application
     platform: iOS
-    sources: [Shell]
+    sources: [Shell, Glance]
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -37,6 +37,23 @@ targetTemplates:
           UISceneConfigurations:
             UIWindowSceneSessionRoleApplication:
               - { UISceneConfigurationName: Default, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate }
+  # What it has on the Home Screen, the lock screen and in the Dynamic Island: a small program of its own inside the app, which iOS
+  # runs without it. Its bundle id is the app's and `.widgets`, and both are in the App Group `group.` and the app's bundle id, where the
+  # app leaves what the page says (Shell/Glances.swift, Glance/Glance.swift).
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources: [Glance]
+    settings:
+      base:
+        SKIP_INSTALL: YES                # it's in the app, and an archive with two things in it can't go to TestFlight
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
   # What it sells, against Apple's own test store in the Simulator (kit/SHOP.md). An app adds its products.json and Products.storekit.
   ShopChecks:
     type: bundle.unit-test

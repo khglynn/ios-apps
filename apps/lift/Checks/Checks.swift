@@ -22,38 +22,53 @@ final class Checks: XCTestCase {
         picture("2 a set to do")
         tap(done)
         sleep(5)
-        if !siteTells {
-            XCTAssert(button("Skip the rest").waitForExistence(timeout: 60), "the set wasn't logged")
-            picture("3 resting")
-            app.terminate()
-            app.launchEnvironment = ["LIFT_REST": "90"]
-            app.launch()
-        }
         let allow = phone.alerts.buttons["Allow"]                 // asked once, so not on a second go
         if allow.waitForExistence(timeout: 30) { picture("4 asks to ring"); allow.tap(); sleep(2) }
         XCUIDevice.shared.press(.home)
         sleep(2)
-        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        lock()
+        picture("5 the card, with no picture yet")
         XCTAssert(words("Rest is over").waitForExistence(timeout: 240), "nothing said the rest was over")
         sleep(2)
-        picture("5 rest is over")
+        picture("6 rest is over")
     }
 
-    func test2_NoSignal_InTheMiddleOfAWorkout() {
+    /// The card with its animal on it, on the lock screen and in the Dynamic Island, and the widget. What the page says for them is
+    /// made up (App/MadeUp.swift), so this rest is one the check has time to look at.
+    func test2_TheCardAndTheWidget() {
+        app.launchEnvironment = ["LIFT_MADE_UP": "1"]
+        app.launch()
+        XCTAssert(app.webViews.buttons["All said"].waitForExistence(timeout: 180), "the page never printed the pictures")
+        let allow = phone.alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        island(as: "7 the island")
+        lock()
+        picture("8 the card")
+        let always = phone.buttons["Allow"]                       // asked under the first card
+        if always.waitForExistence(timeout: 3) { always.tap(); sleep(1); picture("8 the card, allowed") }
+        XCTAssert(words("Rest is over").waitForExistence(timeout: 240), "nothing said the rest was over")
+        sleep(3)
+        picture("9 the card says LIFT")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        picture("9 the island says LIFT")
+        addWidget(of: "Lift", size: 1, as: "10 the wide widget")
+        addWidget(of: "Lift", size: 0, as: "11 the small widget")
+    }
+
+    func test3_NoSignal_InTheMiddleOfAWorkout() {
         app.launch()
         painted()
         XCTAssert(button("Set done").waitForExistence(timeout: 90), "it didn't open again with no signal")
-        picture("6 no signal")
+        picture("12 no signal")
     }
 
-    func test3_NoSignal_NeverOpenedBefore() {
+    func test4_NoSignal_NeverOpenedBefore() {
         app.launch()
         XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 90))
-        picture("7 first open with no signal")
+        picture("13 first open with no signal")
     }
 
-    /// Whether the live site has the file that tells the app about a rest: its release lists what it's made of.
-    private var siteTells: Bool { (try? String(contentsOf: URL(string: "https://lift.kevinhg.com/release.json")!, encoding: .utf8))?.contains("/app.js") == true }
     /// Until there's a picture on the screen, two minutes at most. It's looked at and not asked: a page still busy opening on a slow
     /// machine of GitHub's answers no question in time, and that ends a test. A plain screen makes a small file.
     private func painted() {

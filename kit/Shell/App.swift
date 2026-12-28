@@ -43,7 +43,8 @@ enum App {
     /// What this app sells: the products.json in its App folder (kit/SHOP.md). Nil in an app without one.
     @MainActor static let shop = ShopDoor(till: AppleTill(), home: home)
 
-    static let userAgent = "Mobile/15E148 \(name.filter(\.isLetter))App/\(said("CFBundleShortVersionString"))"
+    /// `Glance/1`: it has widgets, so what the page says for them has somewhere to go (Glances.swift).
+    @MainActor static let userAgent = "Mobile/15E148 \(name.filter(\.isLetter))App/\(said("CFBundleShortVersionString"))" + (AppFeatures.all.contains { $0 is Glances } ? " Glance/1" : "")
 
     /// A page of the site's own.
     static func isHome(_ url: URL) -> Bool { url.scheme == "https" && url.host() == site.host() }

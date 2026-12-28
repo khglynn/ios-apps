@@ -1,15 +1,12 @@
 import UIKit
 import UserNotifications
 
-enum AppFeatures { @MainActor static let all: [Feature] = [RestBell()] }
-
-/// The set that's next, and when the rest before it is over. Lift's page says more than this about a workout under way
-/// (site/public/app.js in khglynn/wkt lists all of it); this is what it takes to ring.
-private struct Rest: Decodable, Equatable {
-    let name: String, line: String
-    /// Milliseconds, as a page has them. 0 when no rest is running, or the plan doesn't say how long it is.
-    let until: Double
-    var ends: Date? { until > 0 ? Date(timeIntervalSince1970: until / 1000) : nil }
+enum AppFeatures {
+    #if DEBUG
+    @MainActor static let all: [Feature] = [RestBell(), RestClock(), Glances(), MadeUp()]
+    #else
+    @MainActor static let all: [Feature] = [RestBell(), RestClock(), Glances()]
+    #endif
 }
 
 /// The end of a rest, with the phone locked or another app up: a notification that buzzes and says which set is next. It's handed to
@@ -18,20 +15,11 @@ private struct Rest: Decodable, Equatable {
     private let center = UNUserNotificationCenter.current()
     private var now: Rest?
 
-    func start() {
-        center.delegate = self
-        #if DEBUG
-        // A rest this many seconds long, for the Simulator check, until the live site has the file that tells the app of one
-        // (site/public/app.js in khglynn/wkt). Once it does, this can go, and `siteTells` in Checks.swift with it.
-        if let seconds = ProcessInfo.processInfo.environment["LIFT_REST"].flatMap(Double.init) {
-            hear(["rest": ["name": "Chest Press", "line": "Set 2 of 3, 8 reps", "until": (Date.now.timeIntervalSince1970 + seconds) * 1000]])
-        }
-        #endif
-    }
+    func start() { center.delegate = self }
 
     func hear(_ message: [String: Any]) {
         guard let said = message["rest"] else { return }
-        now = (said as? [String: Any]).flatMap { try? JSONDecoder().decode(Rest.self, from: JSONSerialization.data(withJSONObject: $0)) }
+        now = Rest(said)
         UIApplication.shared.isIdleTimerDisabled = now != nil      // the screen stays on in the middle of a workout
         Task { [now] in await ring(for: now) }
     }

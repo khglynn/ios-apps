@@ -25,13 +25,18 @@ xcodebuild archive -project "$PROJECT" -scheme "$SCHEME" -configuration Release 
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES PROVISIONING_PROFILE_SPECIFIER= CURRENT_PROJECT_VERSION="$BUILD" > "$WORK/archive.log" 2>&1 \
   || { grep "error:" "$WORK/archive.log" | sort -u | head -40; tail -20 "$WORK/archive.log"; exit 1; }
 # What it asks of iOS has to be in the signature, or it would install and quietly not work.
-codesign -d --entitlements - --xml "$WORK/app.xcarchive/Products/Applications/$SCHEME.app" > "$WORK/signed.plist" 2> /dev/null
-python3 -c '
+signed() {  # signed <what it asks for> <the app, or the widgets in it>
+  codesign -d --entitlements - --xml "$2" > "$WORK/signed.plist" 2> /dev/null
+  python3 -c '
 import pathlib, plistlib, sys
 asked, signed = (plistlib.loads(p.read_bytes()) if p.exists() and p.stat().st_size else {} for p in map(pathlib.Path, sys.argv[1:]))
 missing = [k for k, v in asked.items() if signed.get(k) != v]
 if missing: sys.exit("not in the archive’s signature: " + ", ".join(missing))
-' "$ROOT/apps/$NAME/Generated/App.entitlements" "$WORK/signed.plist"
+' "$ROOT/apps/$NAME/Generated/$1.entitlements" "$WORK/signed.plist"
+}
+MADE="$WORK/app.xcarchive/Products/Applications/$SCHEME.app"
+signed App "$MADE"
+[ ! -f "$ROOT/apps/$NAME/Generated/Widgets.entitlements" ] || signed Widgets "$MADE/PlugIns/${SCHEME}Widgets.appex"
 echo "   made, with everything it asks of iOS"
 [ "$ONLY" != --archive-only ] || exit 0
 
