@@ -86,10 +86,75 @@ final class Checks: XCTestCase {
         picture("9 a file")
     }
 
-    func test6_NoSignal() {
+    /// iOS's questions about location, in the words he reads them in, and a stop that gets to the site by itself. The Simulator never
+    /// stops anywhere, so this one is made up (Stops.swift): the Eiffel Tower, two hours ago, for an hour.
+    func test6_MadeUp_NeverOpened_AStop() {
+        app.launchEnvironment["GUT_STOP"] = "48.8584,2.2945"
+        openSignedIn()
+        XCTAssert(words("places unasked").waitForExistence(timeout: 30), "the app never said how things stand")
+        tap(button("Allow places"))
+        let once = phone.alerts.buttons["Allow While Using App"].firstMatch
+        XCTAssert(once.waitForExistence(timeout: 20), "iOS didn't ask about location")
+        picture("10 location, the first question")
+        once.tap()
+        let always = phone.alerts.buttons["Change to Always Allow"].firstMatch
+        XCTAssert(always.waitForExistence(timeout: 20), "iOS didn't go on to ask for Always")
+        picture("11 location, the second")
+        always.tap()
+        XCTAssert(words("places always").waitForExistence(timeout: 20), "the page wasn't told")
+        looksFor("a stop, both ends True")
+        picture("12 the stop came")
+    }
+
+    /// Health's own sheet as he gets it. Nothing is in the Simulator's Health, so nothing comes.
+    func test7_MadeUp_NeverOpened_AskingHealth() {
+        openSignedIn()
+        XCTAssert(words("Health unasked").waitForExistence(timeout: 30), "the app never said how things stand")
+        tap(button("Allow Health"))
+        allowHealth(picture: "13 Health's sheet")
+        XCTAssert(words("Health asked").waitForExistence(timeout: 30), "the page wasn't told")
+        picture("14 Health was asked")
+    }
+
+    /// With stairs in Health, put there by the check: five flights at noon and two at 2 AM, which are one day of his.
+    func test8_MadeUp_NeverOpened_StairsFromHealth() {
+        app.launchEnvironment["GUT_STAIRS"] = "yes"
+        openSignedIn()
+        XCTAssert(words("Health unasked").waitForExistence(timeout: 30))
+        tap(button("Allow Health"))
+        allowHealth()
+        looksFor("stairs 7")
+        picture("15 stairs came")
+    }
+
+    func test9_NoSignal() {
         app.launch()
         XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 90))
-        picture("10 no signal")
+        picture("16 no signal")
+    }
+
+    private func allowHealth(picture name: String? = nil) {
+        // Apple's sheet is another app's, drawn over this one.
+        func find(_ label: String) -> XCUIElement? {
+            let said = NSPredicate(format: "label BEGINSWITH %@", label)
+            return [app, XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")].lazy
+                .map { $0.descendants(matching: .any).matching(said).firstMatch }.first { $0.waitForExistence(timeout: 10) }
+        }
+        guard let all = find("Turn On All") else { picture("no sheet from Health"); return XCTFail("Health's sheet never came") }
+        sleep(2)
+        if let name { picture(name) }
+        all.tap()
+        guard let allow = find("Allow") else { picture("no Allow"); return XCTFail("nothing to say yes with") }
+        allow.tap()
+    }
+    /// What the site has been sent, looked at until it's there: the app sends by itself, when it's ready.
+    private func looksFor(_ some: String) {
+        for _ in 1...10 {
+            tap(button("What came"))
+            if words(some).waitForExistence(timeout: 4) { return }
+        }
+        picture("it never came")
+        XCTFail("the site was never sent “\(some)”")
     }
 
     /// A Simulator can still be signed in from the check before, even with the app taken off it and put back.

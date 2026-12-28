@@ -5,6 +5,7 @@ nothing of Kevin's belongs in a check, so this one asks the app for the same thi
     a code there lead back to /cdn-cgi/access/authorized, which sets the cookie (Secure, HttpOnly, 30 days) and opens the site.
   - the page: only its own files may run; it listens with the browser's speech recognition, started inside the tap; it takes
     photos with a file field, shrinks them on a canvas and sends them; it offers a file with <a download>.
+  - the phone: it says what to read from Health, asks for that and for location, and shows what the app then sends by itself.
 
 It makes its own certificate each time and leaves ca.pem and hosts in the folder. Written against the real door's answers as they
 were on December 25, 2026."""
@@ -12,7 +13,7 @@ import http.server, json, pathlib, secrets, socket, ssl, subprocess, sys, urllib
 
 SITE, DOOR = "gut.kevinhg.com", "made-up.cloudflareaccess.com"
 folder = pathlib.Path(sys.argv[1]); folder.mkdir(parents=True, exist_ok=True)
-signed_in, begun = set(), set()
+signed_in, begun, came = set(), set(), {}
 
 HEAD = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1%s"><meta name="color-scheme" content="light dark"><title>Made up</title>'
 DOOR_PAGE = HEAD % "" + '<style>body{font:17px -apple-system;margin:20px}input,button{font:inherit;padding:12px;margin:8px 0;display:block}</style><h1>A made-up door</h1>%s'
@@ -22,6 +23,7 @@ PAGE = HEAD % ", viewport-fit=cover" + '''<link rel="stylesheet" href="/page.css
 <h1>A made-up page</h1><p id="in"></p><p id="before"></p>
 <button id="talk">Talk</button><p id="heard">Not listening</p>
 <label>Add photos<input id="photo" type="file" accept="image/*" multiple></label><p id="got">No photo</p>
+<p id="stands">No word from the app</p><button id="health">Allow Health</button><button id="places">Allow places</button><button id="look">What came</button><p id="came"></p>
 <p><a href="/api/list.csv" download>Take the list</a></p>
 <button id="end">End the sign-in</button><p id="out"></p><button id="reload">Reload</button>'''
 CSS = "body{margin:0;padding:calc(env(safe-area-inset-top) + 16px) 20px;font:17px/1.4 -apple-system}button,label,a{display:block;min-height:44px;padding:10px 14px;margin:6px 0;font:inherit;border:1.5px solid;border-radius:12px;box-sizing:border-box}p{margin:4px 0}"
@@ -63,6 +65,17 @@ at("photo").onchange = async (e) => {
   at("got").textContent = `Sent ${sizes.length}: ${sizes.join(", ")}`;
 };
 
+const app = globalThis.webkit?.messageHandlers?.kevinhg;
+addEventListener("phone", (e) => { at("stands").textContent = `Health ${e.detail.health}, places ${e.detail.places}`; });
+if (me.ok) app?.postMessage({ phone: "send", days: 30, day_starts_at: 4, read: [
+  { metric: "stairs", type: "HKQuantityTypeIdentifierFlightsClimbed", unit: "count", by: "sum" },
+  { metric: "pace", type: "HKQuantityTypeIdentifierWalkingSpeed", unit: "mi/hr", by: "average" },
+  { metric: "from a newer page", type: "HKQuantityTypeIdentifierNotOneYet", unit: "furlongs", by: "sum" },
+] });
+at("health").onclick = () => app.postMessage({ phone: "health" });
+at("places").onclick = () => app.postMessage({ phone: "places" });
+at("look").onclick = async () => { at("came").textContent = `Came: ${(await (await fetch("/api/came")).json()).words}`; };
+
 at("end").onclick = async () => {
   await fetch("/api/end", { method: "POST" });
   const next = await fetch("/api/me");
@@ -102,6 +115,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
             one = secrets.token_hex(8); begun.add(one)
             return self.send(302, location=f"https://{DOOR}/cdn-cgi/access/login/{SITE}?redirect_url=%2F", set_cookie=f"CF_AppSession={one}; Max-Age=86400; Path=/; Secure; HttpOnly")
         if path == "/api/me": return self.send(200, "{}", "application/json")
+        if path == "/api/came": return self.send(200, json.dumps({"words": "; ".join(came.values()) or "nothing"}), "application/json")
         if path == "/api/list.csv": return self.send(200, "made up,1\n", "text/csv", content_disposition='attachment; filename="made-up-list.csv"')
         if path == "/page.js": return self.send(200, JS, "text/javascript")
         if path == "/page.css": return self.send(200, CSS, "text/css")
@@ -114,6 +128,14 @@ class Answer(http.server.BaseHTTPRequestHandler):
             return self.send(302, location=f"https://{SITE}/cdn-cgi/access/authorized?nonce=made-up")
         if self.cookie("CF_Authorization") not in signed_in: return self.send(401, "{}", "application/json")
         if path == "/api/end": signed_in.clear()
+        if path == "/api/import/phone":
+            sent = json.loads(body)
+            for one in (sent.get("location") or {}).get("visits", []):
+                hours = [bool(one.get(end)) for end in ("arrived", "left")]
+                came[f"stop {one.get('arrived')}"] = f"a stop, both ends {all(hours)}, map {(one.get('place') or {}).get('name')}"
+            for day in (sent.get("health") or {}).get("days", []):
+                came[day["date"]] = f"{day['date']} " + ", ".join(f"{name} {much:g}" for name, much in sorted(day["readings"].items()))
+            return self.send(200, "{}", "application/json")
         self.send(200, json.dumps({"kept": f"{body[:3] == bytes([255, 216, 255]) and 'JPEG' or 'not a JPEG'} {len(body) > 1000 and 'whole' or 'empty'}"}), "application/json")
 
 
