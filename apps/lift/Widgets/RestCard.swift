@@ -58,6 +58,8 @@ private struct Animal: View {
             if clock.rest.art != nil {
                 Sent(resting ? "rest-asleep" : "rest-awake")
                 if resting, let running = clock.running { Sent("rest-awake").mask { Rise(running: running) } }
+                // Most of them have a dark middle, for lettering. An owl's face doesn't, so the words bring their own.
+                EllipticalGradient(colors: [Color(hex: clock.rest.dark).opacity(0.94), Color(hex: clock.rest.dark).opacity(0)], center: UnitPoint(x: 0.5, y: 0.88), startRadiusFraction: 0.12, endRadiusFraction: 0.6)
             }
         }
     }

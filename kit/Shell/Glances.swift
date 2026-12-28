@@ -4,7 +4,7 @@ import WidgetKit
 ///
 ///     {pictures: {"rest-awake": "data:image/jpeg;base64,…"}}   each is kept until another comes by the same name, or null
 ///     {glance: {…}}                                            the facts, as that app's widgets read them. Sent after their pictures
-///     {glance: null}                                           signed out, or nothing to show: facts and pictures all go
+///     {glance: null}                                           signed out, or nothing to show: the facts go, and the widgets are plain
 ///
 /// Pictures take a page some work, so it only makes them where they'd be used: an app with this in it says `Glance/1` in its user agent.
 @MainActor final class Glances: Feature {
@@ -28,7 +28,7 @@ import WidgetKit
             // Sorted, so the same facts said twice are the same file, and nothing is drawn again for them.
             keep(try? JSONSerialization.data(withJSONObject: facts, options: .sortedKeys), as: Glance.facts)
         } else if message["glance"] is NSNull {
-            for name in (try? files.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? [] { keep(nil, as: name) }
+            keep(nil, as: Glance.facts)
         }
         if changed { WidgetCenter.shared.reloadAllTimelines() }
     }

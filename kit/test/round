@@ -1,0 +1,7 @@
+#!/bin/bash
+# What Eachie's card on the lock screen says of a question on its way (apps/eachie/Shared/Round.swift): only a Swift compiler, not Xcode.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+out="$(mktemp -d)"
+"${SWIFTC:-swiftc}" -parse-as-library -o "$out/round" "$here/../../apps/eachie/Shared/Round.swift" "$here/round-rules.swift"
+"$out/round"

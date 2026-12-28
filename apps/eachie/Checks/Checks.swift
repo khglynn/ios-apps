@@ -51,8 +51,14 @@ final class Checks: XCTestCase {
             sayYes()
         }
         XCTAssert(words("Your question").waitForNonExistence(timeout: 15), "the question didn't go")
-        XCUIDevice.shared.press(.home)
+        island(as: "19 the island, answers coming in")
+        lock()
+        picture("20 the card")
         sleep(12)
+        picture("21 the card, answered")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        picture("22 the island, answered")
         app.activate()
         XCTAssert(words("All eight agree").waitForExistence(timeout: 40), "the answer wasn't there on the way back")
         sleep(2)
@@ -61,6 +67,8 @@ final class Checks: XCTestCase {
         XCTAssert(words("working on?").waitForExistence(timeout: 10), "Back didn't go back")
         sleep(1)
         picture("9 lately")
+        addWidget(of: "Eachie", size: 1, as: "23 the wide widget")
+        addWidget(of: "Eachie", size: 0, as: "24 the small widget")
         // Going back by a swipe from the edge isn't checked. A check's swipe doesn't go back in this Simulator's Safari either
         // (seen December 25, 2026), so it can't say anything about the app. Try it on a phone.
     }

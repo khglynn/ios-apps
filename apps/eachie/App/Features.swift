@@ -6,11 +6,15 @@ import UIKit
 ///     {share: "text"}                   the phone's own share sheet
 ///     {awake: true}, {awake: false}     don't lock while someone is watching the answers come in
 ///     {settings: true}                  this app's page in Settings, where the microphone is turned back on
+///     {round: {...}}, {round: null}     the question on its way, for the lock screen and the Dynamic Island (RoundCard.swift)
+///     {glance: {last: {...}}}           the last one answered, for the Home Screen (kit/Shell/Glances.swift, Widgets/AskWidget.swift)
+///
+/// And it opens her page at a part of it: `#say` listens at once, `#type` is the question box, `#round/<id>` one that was asked.
 enum AppFeatures {
     #if DEBUG
-    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage(), MadeUp()]
+    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage(), RoundCard(), Glances(), MadeUp()]
     #else
-    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage()]
+    @MainActor static let all: [Feature] = [Hearing(), Sharing(), Awake(), SettingsPage(), RoundCard(), Glances()]
     #endif
 }
 

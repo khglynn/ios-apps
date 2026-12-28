@@ -86,7 +86,29 @@ final class Checks: XCTestCase {
         picture("9 a file")
     }
 
-    func test6_NoSignal() {
+    /// What's left, how a meal sat, and a tap on it. The numbers and the faces are made up.
+    func test6_MadeUp_TheWidgets() {
+        openSignedIn()
+        addWidget(of: "Gut", size: 1, as: "11 what's left, wide")
+        addWidget(of: "Gut", size: 0, as: "12 what's left, small")
+        app.activate()
+        tap(button("Over"))
+        XCTAssert(button("Over, said").waitForExistence(timeout: 10))
+        putAway()
+        picture("13 over")
+        openSignedIn()
+        tap(button("A meal has sat"))
+        XCTAssert(button("A meal has sat, said").waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        sleep(4)
+        picture("14 how did it sit")
+        let good = phone.descendants(matching: .any).matching(NSPredicate(format: "label == 'Good'")).firstMatch
+        XCTAssert(good.waitForExistence(timeout: 10), "nothing to answer with")
+        good.tap()
+        XCTAssert(words("It sat good").waitForExistence(timeout: 30), "the answer didn't reach the page")
+    }
+
+    func test7_NoSignal() {
         app.launch()
         XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 90))
         picture("10 no signal")
