@@ -48,19 +48,26 @@ print(os, next((d["udid"] for d in here["devices"].get(os, []) if d["name"] == k
 BEFORE=26.4
 if [ "$ONLY" = older ]; then MAIN="$(phone $BEFORE)"; else MAIN="$(phone)"; fi
 UDID="$MAIN"
+# Stops a command that's still going after so many seconds; it ends with 142 then. GitHub's first Macs with Xcode 27 hang about four times
+# in ten (actions/runner-images#15374), and one stuck go used up the whole 90 minutes.
+at_most() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 use() {  # one Simulator at a time: a GitHub Mac is small
   [ -n "$1" ] || exit 1             # there's no such phone on this Mac, and phone said so
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
   UDID="$1"
-  xcrun simctl boot "$UDID" 2> /dev/null || true
-  xcrun simctl bootstatus "$UDID" -b > /dev/null
+  for _ in first second; do
+    xcrun simctl boot "$UDID" 2> /dev/null || true
+    ! at_most 600 xcrun simctl bootstatus "$UDID" -b > /dev/null || return 0
+    xcrun simctl shutdown "$UDID" 2> /dev/null || true
+  done
+  echo "the Simulator didn't start in 10 minutes, twice over"; exit 1
 }
 
 for one in "$ROOT/apps/$NAME"/App/Assets.xcassets/AppIcon.appiconset/*.png; do   # the App Store turns these away, after the merge
   ! sips -g hasAlpha "$one" | grep -q "hasAlpha: yes" || { echo "$one can be seen through; an icon has to be a solid picture"; exit 1; }
 done
 echo "== build"
-build() { xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
+build() { at_most "${LIMIT:-1800}" xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
 build build-for-testing > "$OUT/build.log" 2>&1 || { grep "error:" "$OUT/build.log" | sort -u | head -40; echo "the build failed: $OUT/build.log"; exit 1; }
 grep "\.swift:.*warning:" "$OUT/build.log" | sort -u | head -20 || true
 BUILT="$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app"
@@ -116,12 +123,14 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
   for go in first second; do
     echo "== $one, $go go"
+    # On a phone that has just been restarted: what went wrong the first time can be the phone's own Home Screen crashing.
+    [ "$go" = first ] || { xcrun simctl shutdown "$UDID" 2> /dev/null || true; use "$UDID"; }
     # Before each go: a second go on a phone that opened it in the first would prove nothing.
     case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
     # What the phone has to say about notifications meanwhile, kept only of a go that failed: nothing else tells why one never came.
     xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate 'subsystem CONTAINS[c] "usernotifications" OR eventMessage BEGINSWITH "KHG "' > "$OUT/$one, $go go, the phone.log" 2>&1 & LISTENING=$!
-    PASSED=1
-    build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
+    PASSED=1 ENDED=0
+    LIMIT=900 build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || { ENDED=$? PASSED=""; }
     kill "$LISTENING" 2> /dev/null || true; wait "$LISTENING" 2> /dev/null || true
     if [ "$one" = test1_ASetAndItsRest ]; then                   # TRYING OUT: does any notification show on this lock screen?
       xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate 'subsystem CONTAINS[c] "usernotifications"' > "$OUT/$go go, pushed, the phone.log" 2>&1 & LISTENING=$!
@@ -131,6 +140,7 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
       done
       kill "$LISTENING" 2> /dev/null || true; wait "$LISTENING" 2> /dev/null || true
     else [ -z "$PASSED" ] || rm -f "$OUT/$one, $go go, the phone.log"; fi
+    [ "$ENDED" != 142 ] || echo "   it was still going after 15 minutes, so it was stopped"
     if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
     xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
     python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
