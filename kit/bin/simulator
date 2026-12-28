@@ -1,18 +1,23 @@
 #!/bin/bash
-# kit/bin/simulator <app> [folder]: opens the app in the Simulator, uses it, takes its picture at each step, and does the same
-# with the site out of reach. Then makes the archive a TestFlight build starts from, without a key. Needs a Mac with Xcode, and
-# is written for GitHub's: it puts a line in /etc/hosts to cut the site off, and takes it out again.
+# kit/bin/simulator <app> [folder] [newest | older]: opens the app in the Simulator, uses it, takes its picture at each step, and
+# does the same with the site out of reach. Then makes the archive a TestFlight build starts from, without a key. Needs a Mac with
+# Xcode, and is written for GitHub's: it puts a line in /etc/hosts to cut the site off, and takes it out again.
+#
+# "older" is only the checks that need an iOS before 26.4, and "newest" is all the others. GitHub's Macs with Xcode 27 have no iOS
+# that old, so check.yml runs each half on a Mac of its own. With neither word, one Mac does both.
 #
 # The steps are the app's own, in apps/<app>/Checks. Tests with NoSignal in the name run with the site cut off, and those with
 # NeverOpened on a phone that hasn't had the app. Those with Store in the name, and kit/ShopChecks, use Xcode's test store
 # (SKTestSession), which answers a run like this one on iOS 26.2 and not on 26.4 or 26.5, where every call fails with
-# SKInternalErrorDomain 3 (seen December 25, 2026). So they get the newest iOS before 26.4, and so does OutLoud: speech recognition
-# is said not to start on those either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up
-# site at the site's own address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
+# SKInternalErrorDomain 3 (seen December 25, 2026). On iOS 27 its first calls can hang until 27.3, by Apple's own notes, so once
+# GitHub's Macs have a 27.3 Simulator these can move there. OutLoud goes with them: speech recognition is said not to start in a
+# newer Simulator either (developer.apple.com/forums/thread/840302). Those with MadeUp in it get a made-up site at the site's own
+# address (apps/<app>/made-up/site.py), for one that nobody can sign in to from here.
 # The last step is every app's: its icon on the Home Screen (kit/test/Checks).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
+NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}" ONLY="${3:-}"
+case "$ONLY" in ""|newest|older) ;; *) echo "newest or older, not $ONLY"; exit 2 ;; esac
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)" SCHEME="" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME"
 SCHEME="$(basename "$PROJECT" .xcodeproj)"
@@ -20,27 +25,61 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 HOST="$(/usr/libexec/PlistBuddy -c "Print :KHGSite" "$ROOT/apps/$NAME/Generated/App-Info.plist" | sed -E 's|https://([^/]+).*|\1|')"
 
 echo "== $(xcodebuild -version | tr '\n' ' ')"
-# The newest iOS's plain iPhone, which has a Dynamic Island.
-phone() { xcrun simctl list devices available -j | python3 -c '
-import json, re, sys
-under = tuple(map(int, sys.argv[1].split("."))) if sys.argv[1:] else (999, 0)
-found = [(tuple(map(int, re.findall(r"iOS-(\d+)-(\d+)", os)[0])), d) for os, ds in json.load(sys.stdin)["devices"].items() if "iOS" in os for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
-newest = max(v for v, _ in found if v < under)
-one = min((d for v, d in found if v == newest), key=lambda d: (len(d["name"]), d["name"]))
-print(one["name"], newest, file=sys.stderr); print(one["udid"])' "$@"; }
-MAIN="$(phone)" UDID="$MAIN"
+# Kevin's own phone, on the newest iOS here that runs on one, or the newest before the iOS it's given. So a picture is what he'd see.
+# GitHub's Macs have no iPhone of that size made up already, so this makes it.
+KIND="iPhone 15 Pro Max"
+phone() {
+  local os udid
+  read -r os udid <<< "$(xcrun simctl list -j | python3 -c '
+import json, sys
+kind, under = sys.argv[1], tuple(map(int, sys.argv[2].split(".")))
+here = json.load(sys.stdin)
+runs = [(tuple(map(int, one["version"].split("."))), one["identifier"]) for one in here["runtimes"]
+        if one["isAvailable"] and ".iOS-" in one["identifier"] and any(d["name"] == kind for d in one["supportedDeviceTypes"])]
+runs = [one for one in runs if one[0] < under]
+if not runs: sys.exit(f"no iOS before {sys.argv[2]} on this Mac runs on an {kind}")
+version, os = max(runs)
+print(f"   {kind}, iOS", ".".join(map(str, version)), file=sys.stderr)
+print(os, next((d["udid"] for d in here["devices"].get(os, []) if d["name"] == kind and d["isAvailable"]), ""))' "$KIND" "${1:-999}")"
+  [ -n "$os" ] || return 1
+  [ -n "$udid" ] || udid="$(xcrun simctl create "$KIND" "com.apple.CoreSimulator.SimDeviceType.${KIND// /-}" "$os")" || { echo "this Mac couldn't make an $KIND to run on" >&2; return 1; }
+  echo "$udid"
+}
+BEFORE=26.4
+if [ "$ONLY" = older ]; then MAIN="$(phone $BEFORE)"; else MAIN="$(phone)"; fi
+UDID="$MAIN"
+# Stops a command that's still going after so many seconds; it ends with 142 then. GitHub's first Macs with Xcode 27 hang about four times
+# in ten (actions/runner-images#15374), and one stuck go used up the whole 90 minutes.
+at_most() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+# A phone's notification service can come up long after the phone does: 14 minutes, on one of GitHub's Macs with iOS 27 (December 28,
+# 2026). This gets its answer once the service is there, and that's a no on a phone where nobody has said yes to the app yet, so
+# nothing is shown. None of the older checks ring.
+bell() {
+  local asked=$SECONDS said=0
+  xcrun simctl install "$UDID" "$BUILT"
+  echo '{"aps":{"alert":"Is anybody there?"}}' | at_most 1200 xcrun simctl push "$UDID" "$ID" - > /dev/null 2>&1 || said=$?
+  if [ "$said" = 142 ]; then echo "   the phone's notification service never answered"; else echo "   the phone's notification service answered after $((SECONDS - asked)) s"; fi
+}
+RINGS=""; [ "$ONLY" = older ] || RINGS="$(grep -l "import UserNotifications" "$ROOT/apps/$NAME"/App/*.swift || true)"
 use() {  # one Simulator at a time: a GitHub Mac is small
+  [ -n "$1" ] || exit 1             # there's no such phone on this Mac, and phone said so
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
   UDID="$1"
-  xcrun simctl boot "$UDID" 2> /dev/null || true
-  xcrun simctl bootstatus "$UDID" -b > /dev/null
+  for _ in first second; do
+    local started=1
+    ! xcrun simctl list devices | grep -F "$UDID" | grep -q "(Booted)" || started=""
+    xcrun simctl boot "$UDID" 2> /dev/null || true
+    if at_most 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; then [ -z "$RINGS" ] || [ -z "$started" ] || bell; return 0; fi
+    xcrun simctl shutdown "$UDID" 2> /dev/null || true
+  done
+  echo "the Simulator didn't start in 10 minutes, twice over"; exit 1
 }
 
 for one in "$ROOT/apps/$NAME"/App/Assets.xcassets/AppIcon.appiconset/*.png; do   # the App Store turns these away, after the merge
   ! sips -g hasAlpha "$one" | grep -q "hasAlpha: yes" || { echo "$one can be seen through; an icon has to be a solid picture"; exit 1; }
 done
 echo "== build"
-build() { xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
+build() { at_most "${LIMIT:-1800}" xcodebuild "$@" -project "$PROJECT" -scheme "$SCHEME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$WORK/derived"; }
 build build-for-testing > "$OUT/build.log" 2>&1 || { grep "error:" "$OUT/build.log" | sort -u | head -40; echo "the build failed: $OUT/build.log"; exit 1; }
 grep "\.swift:.*warning:" "$OUT/build.log" | sort -u | head -20 || true
 BUILT="$WORK/derived/Build/Products/Debug-iphonesimulator/$SCHEME.app"
@@ -83,21 +122,28 @@ trap 'exit 130' INT; trap 'exit 143' TERM          # stopped by hand, or by GitH
 
 FAILED=0
 for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swift | sed 's/func //') testItsIcon; do
+  case "$one" in *Store*|*OutLoud*) IOS=older ;; *) IOS=newest ;; esac
+  [ "${ONLY:-$IOS}" = "$IOS" ] || continue
   SUITE=Checks; [ "$one" != testItsIcon ] || SUITE=HomeScreen
   case "$one" in
     *MadeUp*) [ -n "$MADE_UP" ] || make_up ;;
     *NoSignal*) [ -z "$MADE_UP" ] || bring_back; [ -n "$AWAY" ] || { take_away; is_away; } ;;
     *) bring_back ;;
   esac
-  case "$one" in *Store*|*OutLoud*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
+  if [ "$IOS" = older ]; then use "$(phone $BEFORE)"; else use "$MAIN"; fi
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
   for go in first second; do
     echo "== $one, $go go"
+    # On a phone that has just been restarted: what went wrong the first time can be the phone's own Home Screen crashing.
+    [ "$go" = first ] || { xcrun simctl shutdown "$UDID" 2> /dev/null || true; use "$UDID"; }
     # Before each go: a second go on a phone that opened it in the first would prove nothing.
     case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
-    PASSED=1
-    build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
+    PASSED=1 ENDED=0
+    LIMIT=900 build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || { ENDED=$? PASSED=""; }
+    [ "$ENDED" != 142 ] || echo "   it was still going after 15 minutes, so it was stopped"
     if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
+    # Nothing else tells why a notification never came.
+    [ -n "$PASSED" ] || [ -z "$RINGS" ] || at_most 180 xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'subsystem CONTAINS[c] "usernotifications" OR eventMessage BEGINSWITH "KHG "' > "$OUT/$one, $go go, the phone.log" 2>&1 || true
     xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
     python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
     [ -z "$PASSED" ] || break
@@ -106,9 +152,9 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
 done
 bring_back
 
-if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
+if [ "$ONLY" != newest ] && [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
   echo "== what it sells, against Apple's own test store"
-  use "$(phone 26.4)"
+  use "$(phone $BEFORE)"
   # Three times over: a check that leans on what the one before it left behind passes once by luck.
   shop() { build test-without-building -only-testing:ShopChecks -test-iterations 3 > "$OUT/$1" 2>&1; }
   # Now and then Xcode's test store signs with a certificate of its own that has run out, and the app is right to refuse the sale.
@@ -117,13 +163,14 @@ if [ -f "$ROOT/apps/$NAME/store/Products.storekit" ]; then
   else FAILED=1; echo "   FAILED"; grep "error:" "$OUT/shop.log" | sort -u | head -20 || true; fi
 fi
 
-use "$MAIN"
-if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
-  echo "== does it keep up with its site?"
-  "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$BUILT" || FAILED=1
+if [ "$ONLY" != older ]; then
+  use "$MAIN"
+  if grep -qE '^ *KHGCarries: true' "$ROOT/apps/$NAME/project.yml"; then
+    echo "== does it keep up with its site?"
+    "$ROOT/kit/bin/keeps-up" "$NAME" "$UDID" "$BUILT" || FAILED=1
+  fi
+  echo "== the archive a TestFlight build starts from"
+  "$ROOT/kit/bin/testflight" "$NAME" --archive-only || FAILED=1
 fi
-
-echo "== the archive a TestFlight build starts from"
-"$ROOT/kit/bin/testflight" "$NAME" --archive-only || FAILED=1
 if [ "$FAILED" = 0 ]; then echo "$SCHEME: every check passed. Pictures in $OUT"; else echo "$SCHEME: something failed. Pictures and logs in $OUT"; fi
 exit "$FAILED"

@@ -2,7 +2,7 @@
 
 Every app can take a tip that renews each month until the person stops it: three amounts, sold by Apple, unlocking nothing. While one is on, the app shows a thank-you line with the month it started. The code is the same in all of them. What differs is one file of words and ids, and the site's own colours.
 
-**How far it's got (December 25, 2026).** The rules and the sheet pass every check on a Mac with a made-up Apple. Apple's half passes against Apple's own test store in the Simulator (iOS 26.2; on 26.4 and later that store answers nothing), three times over. **No real phone has opened the sheet yet, and nobody has bought one.** Change this line when that changes.
+**How far it's got (December 25, 2026).** The rules and the sheet pass every check on a Mac with a made-up Apple. Apple's half passes against Apple's own test store in the Simulator (iOS 26.2; `kit/bin/simulator` says why not a newer one), three times over. **No real phone has opened the sheet yet, and nobody has bought one.** Change this line when that changes.
 
 ## What a site adds
 

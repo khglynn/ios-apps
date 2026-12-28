@@ -13,7 +13,7 @@ concurrency:
 jobs:
   # What needs no Simulator: the copy of a site an app carries, the monthly tip, and the App Store pages.
   kit:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -27,14 +27,17 @@ jobs:
       fail-fast: false
       matrix:
         app: [lift, voting, gut, eachie]
-    # A named macOS, so a new Xcode only comes in by a change here.
-    runs-on: macos-26
-    timeout-minutes: 45
+        ios: [newest, older]
+        exclude: [{ app: gut, ios: older }]         # it sells nothing, and its page does its own listening
+    # The Mac testflight.yml builds on, named so the next big Xcode comes in by a change here. Apple's test store and speech
+    # recognition need an iOS it doesn't have (kit/bin/simulator), so those checks stay on the one before.
+    runs-on: ${{ matrix.ios == 'older' && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-      - run: kit/bin/simulator ${{ matrix.app }} "$RUNNER_TEMP/pictures"
+      - run: kit/bin/simulator ${{ matrix.app }} "$RUNNER_TEMP/pictures" ${{ matrix.ios }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.app }}
+          name: ${{ matrix.app }}${{ matrix.ios == 'older' && ', older iOS' || '' }}
           path: ${{ runner.temp }}/pictures

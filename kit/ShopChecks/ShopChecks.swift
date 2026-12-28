@@ -58,7 +58,7 @@ import XCTest
         try apple.forceRenewalOfSubscription(productIdentifier: small)
         await until("the next month never came") { (self.on?["until"] as? Double ?? 0) > first }
         XCTAssertEqual(try XCTUnwrap(on?["since"] as? Double), since, accuracy: 1000)
-        try apple.disableAutoRenewForTransaction(identifier: XCTUnwrap(apple.allTransactions().last).identifier)
+        try await stopRenewing()
         await until("nobody said it was stopped") { self.on?["renews"] as? Bool == false }
         try apple.expireSubscription(productIdentifier: small)
         // Shop keeps it until the day it was paid up to, on purpose. Apple's own list is what has to let go here.
@@ -121,6 +121,16 @@ import XCTest
         let had = await apples()
         XCTAssert(so(), "\(otherwise), not on the next look either. \(had). The page was told: \(told)", line: line)
         print("\(otherwise), and the next look had it right. \(had). The page was told: \(told)")
+    }
+    /// Stops it the way Settings would, and waits until Apple's own list says so: from there on it's the app that has to notice. Every
+    /// month there's been is told, because Apple's test store goes by one of them and doesn't say which: the last on its list nearly
+    /// always worked, and the newest once in four (December 28, 2026).
+    private func stopRenewing() async throws {
+        for _ in 0..<10 {
+            for one in apple.allTransactions() { try apple.disableAutoRenewForTransaction(identifier: one.identifier) }
+            for _ in 0..<10 { if await AppleTill().monthly()?.renews == false { return }; try await Task.sleep(for: .milliseconds(100)) }
+        }
+        XCTFail("Apple's test store never stopped it. \(await apples())")
     }
     private static var heard = 0, missed = 0
     /// Whether Apple has nothing left that the app hasn't finished, within ten seconds.

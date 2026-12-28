@@ -31,7 +31,8 @@ final class Checks: XCTestCase {
         sleep(1)
         picture("6 the ones who differ")
         tap(button("Share"))
-        sleep(3)
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Save to Files'")).firstMatch.waitForExistence(timeout: 40), "the share sheet never came")
+        sleep(1)
         picture("7 share")
     }
     private func sayYes() {
