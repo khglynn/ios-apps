@@ -117,8 +117,12 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
     echo "== $one, $go go"
     # Before each go: a second go on a phone that opened it in the first would prove nothing.
     case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
+    # What the phone has to say about notifications meanwhile, kept only of a go that failed: nothing else tells why one never came.
+    xcrun simctl spawn "$UDID" log stream --level debug --style compact --predicate 'subsystem CONTAINS[c] "usernotifications" OR eventMessage BEGINSWITH "KHG "' > "$OUT/$one, $go go, the phone.log" 2>&1 & LISTENING=$!
     PASSED=1
     build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
+    kill "$LISTENING" 2> /dev/null || true; wait "$LISTENING" 2> /dev/null || true
+    [ -z "$PASSED" ] || rm -f "$OUT/$one, $go go, the phone.log"
     if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
     xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
     python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true

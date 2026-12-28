@@ -20,6 +20,8 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.contentInsetAdjustmentBehavior = .never     // the site leaves room for the clock and the home bar itself
+        // iOS 27 lays a dark blur of its own over what's under the clock (December 28, 2026), and the sites draw up there on purpose.
+        if #available(iOS 26, *) { web.scrollView.topEdgeEffect.isHidden = true; web.scrollView.bottomEdgeEffect.isHidden = true }
         web.isOpaque = false
         web.backgroundColor = .ground
         web.underPageBackgroundColor = .ground

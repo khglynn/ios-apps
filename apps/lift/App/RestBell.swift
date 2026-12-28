@@ -47,7 +47,10 @@ private struct Rest: Decodable, Equatable {
         content.body = "\(rest.name), \(rest.line.prefix(1).lowercased() + rest.line.dropFirst())"
         content.sound = .default
         content.interruptionLevel = .timeSensitive               // a Focus for working out would hold it back otherwise
-        try? await center.add(UNNotificationRequest(identifier: "rest", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: ends.timeIntervalSinceNow, repeats: false)))
+        do {
+            try await center.add(UNNotificationRequest(identifier: "rest", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: ends.timeIntervalSinceNow, repeats: false)))
+            NSLog("KHG bell: set for %@", "\(ends)")
+        } catch { NSLog("KHG bell: iOS wouldn't take it, %@", "\(error)") }
     }
 
     /// With Lift up the page shows it's over, so it only buzzes.
