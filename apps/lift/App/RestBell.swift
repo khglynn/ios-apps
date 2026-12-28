@@ -19,7 +19,7 @@ private struct Rest: Decodable, Equatable {
 /// waits for the phone's own notification service, and one that had only just started kept it waiting for minutes, with Lift's
 /// screen blank all the while (December 28, 2026).
 @MainActor final class RestBell: NSObject, Feature, UNUserNotificationCenterDelegate {
-    private var now: Rest?, last: Task<Void, Never>?, time = UIBackgroundTaskIdentifier.invalid
+    private var now: Rest?, last: Task<Void, Never>?, turns = 0, time = UIBackgroundTaskIdentifier.invalid
 
     func start() {
         UNUserNotificationCenter.current().delegate = self
@@ -36,16 +36,17 @@ private struct Rest: Decodable, Equatable {
         guard let said = message["rest"] else { return }
         now = (said as? [String: Any]).flatMap { try? JSONDecoder().decode(Rest.self, from: JSONSerialization.data(withJSONObject: $0)) }
         UIApplication.shared.isIdleTimerDisabled = now != nil      // the screen stays on in the middle of a workout
-        last = Task { [now, last] in
+        // Put away the moment a set is done, Lift gets a little longer from iOS to see this through.
+        if time == .invalid { time = UIApplication.shared.beginBackgroundTask(withName: "rest") { [weak self] in self?.finished() } }
+        turns += 1
+        last = Task { [now, last, turn = turns] in
             await last?.value
             if now == self.now { await ring(for: now) }           // or something newer has been said, and it's next
+            if turn == turns { finished() }
         }
     }
 
     private func ring(for rest: Rest?) async {
-        // Put away the moment a set is done, Lift gets a little longer from iOS to finish this.
-        time = UIApplication.shared.beginBackgroundTask(withName: "rest") { [weak self] in self?.finished() }
-        defer { finished() }
         await Self.away {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["rest"])

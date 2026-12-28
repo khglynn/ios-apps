@@ -52,12 +52,15 @@ UDID="$MAIN"
 # in ten (actions/runner-images#15374), and one stuck go used up the whole 90 minutes.
 at_most() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 # A phone's notification service can come up long after the phone does: 14 minutes, on one of GitHub's Macs with iOS 27 (December 28,
-# 2026). This gets its answer once the service is there. It isn't shown on a phone where nobody has said yes to the app yet.
+# 2026). This gets its answer once the service is there, and that's a no on a phone where nobody has said yes to the app yet, so
+# nothing is shown. None of the older checks ring.
 bell() {
+  local asked=$SECONDS said=0
   xcrun simctl install "$UDID" "$BUILT"
-  echo '{"aps":{"alert":"Is anybody there?"}}' | at_most 1200 xcrun simctl push "$UDID" "$ID" - > /dev/null || echo "   the phone's notification service never answered"
+  echo '{"aps":{"alert":"Is anybody there?"}}' | at_most 1200 xcrun simctl push "$UDID" "$ID" - > /dev/null 2>&1 || said=$?
+  if [ "$said" = 142 ]; then echo "   the phone's notification service never answered"; else echo "   the phone's notification service answered after $((SECONDS - asked)) s"; fi
 }
-RINGS="$(grep -l "import UserNotifications" "$ROOT/apps/$NAME"/App/*.swift || true)"
+RINGS=""; [ "$ONLY" = older ] || RINGS="$(grep -l "import UserNotifications" "$ROOT/apps/$NAME"/App/*.swift || true)"
 use() {  # one Simulator at a time: a GitHub Mac is small
   [ -n "$1" ] || exit 1             # there's no such phone on this Mac, and phone said so
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
