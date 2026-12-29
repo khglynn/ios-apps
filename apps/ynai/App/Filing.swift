@@ -8,23 +8,30 @@ enum AppFeatures { @MainActor static let all: [Feature] = [Filing()] }
 ///
 ///     {purchase: {id, payee, amount, looks, other}}   → `purchase-sent`, {seconds}: until it comes, or 0 when notifications are off
 ///     {purchase: "settings"}                            this app's page in Settings, to turn them on
-///     {filings: true}                                 → `filings`, {filings: [{id, category}]}: each one once. No category is "Pick another"
+///     {filings: true}                                 → `filings`, {filings: [{id, category}]}. No category is "Pick another"
+///     {heard: ["1"]}                                    those have been dealt with, and aren't said again
 ///
 /// `purchase-filed` tells a page that's up there's something to ask for. A page that isn't asks the next time it's looked at, so what was
-/// done on the lock screen is kept until then.
+/// done on the lock screen is kept until a page says it heard.
 @MainActor final class Filing: NSObject, Feature, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
+    private let kept = URL.applicationSupportDirectory.appending(path: "unheard.json")
     private var unheard: [[String: String]] {
-        get { UserDefaults.standard.array(forKey: "unheard") as? [[String: String]] ?? [] }
-        set { UserDefaults.standard.set(newValue, forKey: "unheard") }
+        get { (try? Data(contentsOf: kept)).flatMap { try? JSONDecoder().decode([[String: String]].self, from: $0) } ?? [] }
+        set {
+            try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+            try? JSONEncoder().encode(newValue).write(to: kept, options: .atomic)
+        }
     }
+    /// The one being handed to iOS. The next waits for it: each reads what the last one left.
+    private var adding: Task<Void, Never>?
 
     func start() { center.delegate = self }
 
     func hear(_ message: [String: Any]) {
-        if message["filings"] != nil {
-            Page.tell("filings", ["filings": unheard])
-            unheard = []
+        if message["filings"] != nil { Page.tell("filings", ["filings": unheard]) }
+        if let heard = message["heard"] as? [String], !heard.isEmpty {
+            unheard.removeAll { heard.contains($0["id"] ?? "") }
             center.removeDeliveredNotifications(withIdentifiers: ["filed"])      // the page has it now, so it's too late to take it back from there
         }
         if message["purchase"] as? String == "settings", let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
@@ -46,11 +53,19 @@ enum AppFeatures { @MainActor static let all: [Feature] = [Filing()] }
         if let seconds { Page.tell("purchase-sent", ["seconds": seconds]) }
     }
     private func add(_ content: UNMutableNotificationContent, as name: String, with answers: [UNNotificationAction], in seconds: Int?) async {
-        let others = await center.notificationCategories().filter { $0.identifier != name }
-        center.setNotificationCategories(others.union([UNNotificationCategory(identifier: name, actions: answers, intentIdentifiers: [])]))
-        content.categoryIdentifier = name
-        let when = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: Double($0), repeats: false) }
-        try? await center.add(UNNotificationRequest(identifier: name, content: content, trigger: when))
+        let this = Task { [adding, center] in
+            await adding?.value
+            // The buttons of those still waiting or on show are kept, and the rest go.
+            let up = await center.deliveredNotifications().map(\.request) + center.pendingNotificationRequests()
+            let used = Set(up.map(\.content.categoryIdentifier))
+            let others = await center.notificationCategories().filter { $0.identifier != name && used.contains($0.identifier) }
+            center.setNotificationCategories(others.union([UNNotificationCategory(identifier: name, actions: answers, intentIdentifiers: [])]))
+            content.categoryIdentifier = name
+            let when = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: Double($0), repeats: false) }
+            try? await center.add(UNNotificationRequest(identifier: name, content: content, trigger: when))
+        }
+        adding = this
+        await this.value
     }
 
     /// iOS starts the app for a category without showing it, and gives it a few seconds.
@@ -63,13 +78,16 @@ enum AppFeatures { @MainActor static let all: [Feature] = [Filing()] }
             unheard.removeAll { $0["id"] == one.id }
             await send(one, in: nil)
         default:                                                                 // "Pick another", or a tap on the purchase itself
-            unheard.append(["id": one.id])
+            note(["id": one.id])
             Page.tell("purchase-filed", [:])
         }
     }
+    /// The last thing done with a purchase is the one that counts.
+    private func note(_ filing: [String: String]) { unheard = unheard.filter { $0["id"] != filing["id"] } + [filing] }
     private func file(_ one: Purchase, in category: String) async {
-        unheard.append(["id": one.id, "category": category])
-        Page.tell("purchase-filed", [:])
+        note(["id": one.id, "category": category])
+        // With ynai up, the page shows it at once.
+        guard UIApplication.shared.applicationState == .background else { return Page.tell("purchase-filed", [:]) }
         // A tap on the lock screen shows nothing of itself, and it can be the wrong one. This comes without a sound or a lit screen.
         let content = UNMutableNotificationContent()
         content.title = "Stamped!"
@@ -77,6 +95,7 @@ enum AppFeatures { @MainActor static let all: [Feature] = [Filing()] }
         content.interruptionLevel = .passive
         content.userInfo = one.said
         await add(content, as: "filed", with: [UNNotificationAction(identifier: "back", title: "Whoops, go back", options: .authenticationRequired)], in: nil)
+        Page.tell("purchase-filed", [:])                                         // in case it was opened meanwhile
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {

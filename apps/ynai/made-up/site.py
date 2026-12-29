@@ -17,7 +17,7 @@ NEW = """<style>.top-3 { top: max(.75rem, env(safe-area-inset-top)) }</style><sc
     const bell = add('button', 'Ding my lock screen!', 'bottom:34px;height:44px;padding:0 20px;background:#fbbf24;color:#78350f')
     bell.onclick = () => app.postMessage({ purchase: { id: '1', payee: 'H-E-B', amount: '$127.43', looks: 'Groceries', other: 'Dining Out' } })
     addEventListener('purchase-sent', (e) => { bell.textContent = e.detail.seconds ? 'Lock your phone. Here it comes!' : 'Notifications are off. Flip ’em on!' })
-    addEventListener('filings', (e) => { for (const { category } of e.detail.filings) add('div', category ? `STAMPED! H-E-B is in ${category}.` : 'H-E-B, pick another', 'top:95px;padding:8px 16px;background:#16a34a;color:#fff') })
+    addEventListener('filings', (e) => { app.postMessage({ heard: e.detail.filings.map((one) => one.id) }); for (const { category } of e.detail.filings) add('div', category ? `STAMPED! H-E-B is in ${category}.` : 'H-E-B, pick another', 'top:95px;padding:8px 16px;background:#16a34a;color:#fff') })
     addEventListener('purchase-filed', ask); document.addEventListener('visibilitychange', ask); ask()
   }, 1500))
 })()</script>"""
