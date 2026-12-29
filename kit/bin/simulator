@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
 # Hold: check.yml lists the apps, and it changes only on Kevin's yes. Until ynai is on it, ynai takes Gut's turn on this branch. The others sit
 # out: nothing they're made of is changed here. This comes out before the merge.
-case "$NAME" in gut) NAME=ynai ;; ynai) ;; *) echo "$NAME isn't touched here"; exit 0 ;; esac
+OLDER=""; case "$NAME" in gut) NAME=ynai ;; lift) NAME=ynai OLDER=1 ;; ynai) ;; *) echo "$NAME isn't touched here"; exit 0 ;; esac
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)" SCHEME="" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME"
 SCHEME="$(basename "$PROJECT" .xcodeproj)"
@@ -31,7 +31,7 @@ found = [(tuple(map(int, re.findall(r"iOS-(\d+)-(\d+)", os)[0])), d) for os, ds 
 newest = max(v for v, _ in found if v < under)
 one = min((d for v, d in found if v == newest), key=lambda d: (len(d["name"]), d["name"]))
 print(one["name"], newest, file=sys.stderr); print(one["udid"])' "$@"; }
-MAIN="$(phone)" UDID="$MAIN"
+MAIN="$(phone ${OLDER:+26.4})" UDID="$MAIN"
 use() {  # one Simulator at a time: a GitHub Mac is small
   [ "$UDID" = "$1" ] || xcrun simctl shutdown "$UDID" 2> /dev/null || true
   UDID="$1"
@@ -94,7 +94,7 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
   esac
   case "$one" in *Store*|*OutLoud*) use "$(phone 26.4)" ;; *) use "$MAIN" ;; esac
   # A second go, said out loud: GitHub's Macs are sometimes slow enough that Xcode gives up on a page that was only busy.
-  for go in first second; do
+  for go in first; do
     echo "== $one, $go go"
     # Before each go: a second go on a phone that opened it in the first would prove nothing.
     case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac

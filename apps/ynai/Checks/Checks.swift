@@ -10,39 +10,38 @@ final class Checks: XCTestCase {
         XCTAssert(words("These good to approve?").waitForExistence(timeout: 120), "the page never came")
         sleep(2)
         send(); let allow = phone.alerts.buttons["Allow"]; if allow.waitForExistence(timeout: 8) { allow.tap() }
-        lockButton(); sleep(2); lockButton()                       // A: off and on, as now, then the plain hold on the element itself
-        look("A came", waiting: true)
-        for (n, seconds) in [1.0, 1.5].enumerated() { one.press(forDuration: seconds); after("A hold \(n + 1)") }
-        let middle = one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        middle.press(forDuration: 1.2, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -12))); after("B hold, then a little up")
-        middle.press(forDuration: 1.2, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 40))); after("B hold, then down")
-        one.swipeLeft(velocity: .slow); after("C swiped left")
-        debug("C")
-
-        again()                                                    // D: the lock button once, and the purchase wakes the phone
-        lockButton(); sleep(10)
-        look("D came by itself", waiting: true)
-        one.press(forDuration: 1.2); after("D hold")
-        phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
-        after("D swiped up"); if one.exists { one.press(forDuration: 1.2); after("D hold again") }
-
-        again()                                                    // E: as a banner on the Home Screen
-        XCUIDevice.shared.press(.home)
+        XCUIDevice.shared.press(.home)                             // E: as a banner on the Home Screen
         look("E banner", waiting: true)
-        one.press(forDuration: 1.2); after("E hold")
+        hold(1.2); after("E hold")
         debug("E")
-        XCUIDevice.shared.press(.home); sleep(1)
-        again()
-        XCUIDevice.shared.press(.home)
+
+        again(); XCUIDevice.shared.press(.home)
         look("F banner", waiting: true)
-        one.swipeDown(); after("F swiped down")
+        if one.exists, one.isHittable { one.swipeDown() }; after("F swiped down")
         debug("F")
 
-        XCUIDevice.shared.press(.home); sleep(1)                   // G: Notification Center
-        phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.0)).press(forDuration: 0.05, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
-        sleep(2); look("G in Notification Center", waiting: false)
-        if one.exists { one.press(forDuration: 1.2); after("G hold") }
+        again(); XCUIDevice.shared.press(.home)                    // G: Notification Center, on an unlocked phone
+        look("G banner", waiting: true); sleep(8)
+        drag(0.0, 0.8); sleep(2); look("G in Notification Center", waiting: false)
+        hold(1.2); after("G hold")
         debug("G")
+
+        again(); lockButton(); sleep(12)                           // D: the lock button once, and the purchase wakes the phone
+        look("D by itself", waiting: true)
+        hold(0.7); after("D short hold")
+        hold(4); after("D long hold")
+        if one.exists, one.isHittable { one.swipeLeft() }; after("D swiped left")
+        debug("D")
+
+        again(); lockButton(); sleep(2); lockButton()              // H: brought back up from "1 Notification"
+        look("H locked", waiting: true); sleep(3)
+        drag(0.6, 0.3); sleep(2); look("H drawn up", waiting: false)
+        hold(1.2); after("H hold")
+        debug("H")
+    }
+    private func hold(_ seconds: Double) { if one.exists, one.isHittable { one.press(forDuration: seconds) } else { picture("nothing to hold") } }
+    private func drag(_ from: Double, _ to: Double) {
+        phone.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: from)).press(forDuration: 0.05, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: to)))
     }
 
     private var one: XCUIElement { phone.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'NotificationShortLookView' AND label CONTAINS 'H-E-B'")).firstMatch }
@@ -56,7 +55,7 @@ final class Checks: XCTestCase {
     private func lockButton() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
     private func look(_ name: String, waiting: Bool) {
         let came = waiting ? one.waitForExistence(timeout: 25) : one.exists
-        picture("\(name), \(came ? "there at \(one.frame)" : "not there")")
+        picture("\(name), \(came ? "there at \(Int(one.frame.minY))" : "not there")")
     }
     private func after(_ name: String) {
         let offered = phone.buttons["File in Groceries"].exists
@@ -71,7 +70,7 @@ final class Checks: XCTestCase {
     }
     private func words(_ some: String) -> XCUIElement { app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", some)).firstMatch }
     private func picture(_ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot(), quality: .low)
         shot.name = name; shot.lifetime = .keepAlways
         add(shot)
     }
