@@ -14,8 +14,10 @@ import Foundation
             check(Rest(some)?.ends == rest?.ends && Rest(some)?.name == "Chest Press", "it rings without \(left)")
             some[left] = ["not": "what it was"]
             check(Rest(some)?.ends == rest?.ends, "and with a \(left) it doesn't know")
+            for odd in [Double.nan, Double.infinity, Date.now] as [Any] { some[left] = odd; check(Rest(some)?.ends == rest?.ends, "or a \(left) that's \(type(of: odd))") }
         }
         for needed in ["name", "line", "until"] { var some = whole; some[needed] = nil; check(Rest(some) == nil, "there's nothing to ring for without \(needed)") }
+        for needed in ["name", "line", "until"] { var some = whole; some[needed] = Double.nan; check(Rest(some) == nil, "or when \(needed) isn't anything") }
         check(Rest(NSNull()) == nil && Rest("over") == nil, "nor when the workout's over")
         var up = whole; up["until"] = 0
         check(Rest(up)?.ends == nil, "nor when no rest is running")
