@@ -43,7 +43,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .ground
-        fill(with: web)
+        fill(with: web, inset: App.inset)
         if let picture = UIImage(named: "Opening") { coverUp(with: picture) }
         Page.web = web
         AppFeatures.all.forEach { $0.opened(web) }
@@ -158,11 +158,12 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
         UIView.animate(withDuration: 0.2, animations: { cover.alpha = 0 }, completion: { _ in cover.removeFromSuperview() })
     }
 
-    private func fill(with one: UIView) {
+    private func fill(with one: UIView, inset: Bool = false) {
+        let safe = view.safeAreaLayoutGuide
         one.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(one)
         NSLayoutConstraint.activate([
-            one.topAnchor.constraint(equalTo: view.topAnchor), one.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            one.topAnchor.constraint(equalTo: inset ? safe.topAnchor : view.topAnchor), one.bottomAnchor.constraint(equalTo: inset ? safe.bottomAnchor : view.bottomAnchor),
             one.leadingAnchor.constraint(equalTo: view.leadingAnchor), one.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
     }

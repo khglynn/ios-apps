@@ -10,6 +10,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 | **The Voting App** (`apps/voting`) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | **Gut** (`apps/gut`) | gut.kevinhg.com, khglynn/gut. Private: Kevin's own | the live site, from behind its sign-in | `com.kevinhg.gut`, Apple ID 6851961793. TestFlight for him alone, so no tip and no App Store page |
 | **Eachie** (`apps/eachie`) | eachie.ai, khglynn/eachie `iphone/` | carries one page made for it, at eachie.ai/iphone. The live site's sign-in sends a first visit to another address and back, which an app can't follow | `com.kevinhg.eachie`, Apple ID 6851961354 |
+| **Record OS** (`apps/recordos`) | record-os.kevinhg.com, khglynn/recordOS | the live site, held between the clock and the home bar (`KHGInset`) | `com.kevinhg.recordos`, not registered yet. TestFlight only: Spotify lets five people sign in |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.
@@ -18,6 +19,8 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 
 - **The live site** (Lift). The app's page is the site's own address, so sign-ins, saves and links work as they do in a browser. No signal is the site's own service worker's job, after one open with signal. Pick this when the site has sign-ins or saves tied to its address.
 - **Carrying the site** (`KHGCarries: true` in `project.yml`). The site ships inside the app, so even the very first open works with no signal. The app asks the live site for its list of files (`/app/release.json`, which the site's own build writes), fetches what changed, checks each file, and uses the new copy when someone next opens it. Pick this for a site whose pages stand alone, or one people need in a place with no signal.
+
+**A site that doesn't know about the clock** (`KHGInset: true`). A page made without `viewport-fit=cover` would run under the clock and the home bar, so the app gives it the room between them and fills the rest with its own ground.
 
 **A live site behind a sign-in** (`KHGDoor`). When Cloudflare Access stands in front of the whole site, its pages open in the app too, because the cookie they leave is what lets the site in. Its domain goes in `WKAppBoundDomains` as well. Only the emailed code works there: Google refuses to sign anyone in inside an app's web view, and a passkey made for the browser isn't offered to an app. So a door that stops offering the code locks the app out.
 
@@ -48,7 +51,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `apps/<app>/App/` | Its icon (flat 1024 px squares: `icon.png`, and where there's one, `icon-dark.png` and `icon-tinted.png`), colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
 | `apps/<app>/Widgets/`, `Shared/` | Its widgets, and its card on the lock screen and in the Dynamic Island. `Shared` is in the app as well: typefaces, and what's on the card |
 | `apps/<app>/Checks/` | What the Simulator run does with it. `kit/test/Checks/Glances.swift` puts a widget on the Home Screen, locks the phone and holds the Dynamic Island open |
-| `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
+| `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here, or one whose half isn't out yet: a stand-in at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
 A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, and Eachie's in `apps/eachie/App/Features.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
@@ -66,6 +69,7 @@ Each is a small program inside the app that iOS runs without it, so it can't ope
 | Lift | The workout that's next (`NextWorkout.swift`) | The rest between sets, from `{rest}` (`App/RestClock.swift`, `Widgets/RestCard.swift`) |
 | Eachie | Ask out loud, or type (`AskWidget.swift`) | Who has answered so far, from `{round}` (`App/RoundCard.swift`, `Widgets/RoundCard.swift`) |
 | Gut | What's left today, and how a meal sat (`Left.swift`) | No card |
+| Record OS | A record a day from the wall, to look at or play (`Today.swift`). Its page picks three weeks of them at a time | No card |
 
 A widget has a bundle id of its own, `<the app's>.widgets`, and shares an App Group, `group.<the app's>`. Both are in `project.yml`, and the first TestFlight build after they're merged registers them at Apple for good. So that merge waits for Kevin.
 

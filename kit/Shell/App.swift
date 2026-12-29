@@ -14,6 +14,8 @@ enum App {
     static let door = info["KHGDoor"] as? String
     /// The headline's typeface, one of UIAppFonts. The phone's own without one.
     static let face = info["KHGFace"] as? String
+    /// The site doesn't know there's a clock at the top or a bar at the bottom, so its page gets the room between them.
+    static let inset = info["KHGInset"] as? Bool ?? false
     /// What the screen for no signal says, under its headline.
     static let noSignal = said("KHGNoSignal")
 

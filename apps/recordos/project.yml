@@ -1,0 +1,49 @@
+# Record OS: https://record-os.kevinhg.com, from khglynn/recordOS. What it does that the site can't is a record a day on the Home Screen
+# (Widgets/Today.swift), which the page picks (src/utils/recordADay.js there).
+#
+# Spotify lets five people sign in, so it's TestFlight only: no App Store page and no tip, which Spotify's policy doesn't allow either.
+# Its sign-in opens in Spotify's own app or Apple's sheet and has to come back in here, so the site names this app for /callback in
+# /.well-known/apple-app-site-association. That has to be live before a phone installs this.
+name: RecordOS
+include: [../../kit/app.yml]
+targets:
+  RecordOS:
+    templates: [App]
+    sources: [App]
+    dependencies: [{ target: RecordOSWidgets }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.recordos }
+    scheme: { testTargets: [Checks] }
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Record OS
+        KHGSite: https://record-os.kevinhg.com/
+        KHGInset: true
+        KHGSignIn: https://accounts.spotify.com/authorize
+        KHGSignInReturn: /callback
+        KHGNoSignal: The records are online, and so is Record OS.
+        WKAppBoundDomains: [record-os.kevinhg.com]
+        NSPhotoLibraryAddUsageDescription: Saves a picture of your wall to your photos.
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.developer.associated-domains: [applinks:record-os.kevinhg.com, webcredentials:record-os.kevinhg.com]
+        com.apple.security.application-groups: [group.com.kevinhg.recordos]
+  RecordOSWidgets:
+    templates: [Widgets]
+    sources: [Widgets]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.recordos.widgets }
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Record OS
+    entitlements:
+      path: Generated/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.kevinhg.recordos]
+  Checks:
+    templates: [Checks]
+    sources: [Checks]
+    dependencies: [{ target: RecordOS }]
