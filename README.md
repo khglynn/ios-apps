@@ -10,7 +10,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 | **The Voting App** (`apps/voting`) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | **Gut** (`apps/gut`) | gut.kevinhg.com, khglynn/gut. Private: Kevin's own | the live site, from behind its sign-in | `com.kevinhg.gut`, Apple ID 6851961793. TestFlight for him alone, so no tip and no App Store page |
 | **Eachie** (`apps/eachie`) | eachie.ai, khglynn/eachie `iphone/` | carries one page made for it, at eachie.ai/iphone. The live site's sign-in sends a first visit to another address and back, which an app can't follow | `com.kevinhg.eachie`, Apple ID 6851961354 |
-| **Record OS** (`apps/recordos`) | record-os.kevinhg.com, khglynn/recordOS | the live site, held between the clock and the home bar (`KHGInset`) | `com.kevinhg.recordos`, not registered yet. TestFlight only: Spotify lets five people sign in |
+| **Record OS** (`apps/recordos`) | record-os.kevinhg.com, khglynn/recordOS | the live site, held between the clock and the home bar (`KHGInset`) | `com.kevinhg.recordos`, not registered yet, and `check.yml` doesn't list it yet. TestFlight only: Spotify lets five people sign in |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.

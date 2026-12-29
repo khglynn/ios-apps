@@ -13,9 +13,6 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
-# Hold: check.yml lists the apps, and it changes only on Kevin's yes. Until Record OS is on it, Record OS takes Gut's turn here for one run,
-# and the others sit it out. The next commit takes this out, and the run after it checks all four of them.
-case "$NAME" in gut) NAME=recordos ;; recordos) ;; *) echo "$NAME waits for the next run"; exit 0 ;; esac
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)" SCHEME="" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME"
 SCHEME="$(basename "$PROJECT" .xcodeproj)"
