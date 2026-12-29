@@ -1,7 +1,7 @@
 import XCTest
 
-/// Lift opened and trained in, in the Simulator, against the live site. kit/bin/simulator runs these in order: the site can't be
-/// reached for the ones named NoSignal, and the last of them is on a phone that never had the app.
+/// Lift opened and trained in, in the Simulator, against the live site, which says what's on its card and its widgets. kit/bin/simulator
+/// runs these in order: the site can't be reached for the ones named NoSignal, and the last of them is on a phone that never had the app.
 final class Checks: XCTestCase {
     private let app = XCUIApplication(), phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     override func setUp() { continueAfterFailure = false }
@@ -19,39 +19,29 @@ final class Checks: XCTestCase {
             sleep(8)
         }
         XCTAssert(done.waitForExistence(timeout: 60), "the workout didn't open")
+        sleep(20)                                                 // it prints its animal for the card as soon as it's open
         picture("2 a set to do")
         tap(done)
-        sleep(5)
         let allow = phone.alerts.buttons["Allow"]                 // asked once, so not on a second go
-        if allow.waitForExistence(timeout: 30) { picture("4 asks to ring"); allow.tap(); sleep(2) }
-        XCUIDevice.shared.press(.home)
-        sleep(2)
+        if allow.waitForExistence(timeout: 12) { picture("3 asks to ring"); allow.tap(); sleep(1) }
+        let more = button("Add 15 seconds")
+        XCTAssert(more.waitForExistence(timeout: 30), "the set wasn't logged")
+        for _ in 1...6 { tap(more) }                              // a rest a slow Mac has time to look at
+        picture("4 resting")
+        island(as: "5 the island")
         lock()
-        picture("5 the card, with no picture yet")
-        XCTAssert(words("Rest is over").waitForExistence(timeout: 240), "nothing said the rest was over")
-        sleep(2)
-        picture("6 rest is over")
-    }
-
-    /// The card with its animal on it, on the lock screen and in the Dynamic Island, and the widget. What the page says for them is
-    /// made up (App/MadeUp.swift), so this rest is one the check has time to look at.
-    func test2_TheCardAndTheWidget() {
-        app.launchEnvironment = ["LIFT_MADE_UP": "1"]
-        app.launch()
-        XCTAssert(app.webViews.buttons["All said"].waitForExistence(timeout: 180), "the page never printed the pictures")
-        let allow = phone.alerts.buttons["Allow"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
-        island(as: "7 the island")
-        lock()
-        picture("8 the card")
+        picture("6 the card")
         let always = phone.buttons["Allow"]                       // asked under the first card
-        if always.waitForExistence(timeout: 3) { always.tap(); sleep(1); picture("8 the card, allowed") }
-        XCTAssert(words("Rest is over").waitForExistence(timeout: 240), "nothing said the rest was over")
+        if always.waitForExistence(timeout: 3) { always.tap(); sleep(1); picture("7 the card, allowed") }
+        XCTAssert(words("Rest is over").waitForExistence(timeout: 300), "nothing said the rest was over")
         sleep(3)
-        picture("9 the card says LIFT")
+        picture("8 the card says LIFT")
         XCUIDevice.shared.press(.home)
         sleep(2)
         picture("9 the island says LIFT")
+    }
+
+    func test2_TheWidgets() {
         addWidget(of: "Lift", size: 1, as: "10 the wide widget")
         addWidget(of: "Lift", size: 0, as: "11 the small widget")
         lookOnTheLockScreen(for: "Lift", as: "14 the lock screen's widget")

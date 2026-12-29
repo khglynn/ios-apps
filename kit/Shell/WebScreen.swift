@@ -59,7 +59,8 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
     func open(_ url: URL?) {
         guard let url, App.isHome(url) else { if !opened { load(App.site) }; return }
         if opened, let part = url.fragment(), url.path() == App.site.path() {
-            web.callAsyncJavaScript("location.hash = part", arguments: ["part": part], in: nil, in: .page)
+            // A browser says nothing of an address that's already there, so a second tap on the same widget would do nothing.
+            web.callAsyncJavaScript("const was = location.href; location.hash = part; if (location.href === was) dispatchEvent(new HashChangeEvent('hashchange', { oldURL: was, newURL: was }))", arguments: ["part": part], in: nil, in: .page)
         } else if App.isSignInReturn(url) || url.path() == App.site.path() {
             load(url)
         } else if !opened {

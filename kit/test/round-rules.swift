@@ -29,6 +29,10 @@ import Foundation
         let short = asked.after(file(["anthropic": true, "openai": false, "google": true], "SPLIT: {\"agree\": [\"Claude\", \"Gemini\"]}"), makers: makers)
         check(short.who == ["yes", "gone", "yes", "gone"] && short.line == "Both agree", "two never answered: \(short.line)")
         check(asked.after(file(["anthropic": false]), makers: makers).stage == "lost", "nobody answered")
+        for stage in ["asking", "weaving", "done", "lost", "left"] {
+            var it = split; it.stage = stage
+            check(![it.line, it.quiet ?? ""].contains { $0.contains("soap") || $0.contains("drop") }, "a locked phone doesn't say what was asked, or the answer: \(it.line). \(it.quiet ?? "")")
+        }
         check(asked.after(["error": "gone"], makers: makers) == asked && asked.after(file(all), makers: []) == asked, "nothing on file changes nothing")
         exit(failed == 0 ? 0 : 1)
     }

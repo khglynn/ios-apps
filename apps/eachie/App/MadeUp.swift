@@ -55,16 +55,12 @@ import WebKit
         }
         // Slowly, and slower for the one they put Eachie away in the middle of, so that a slow Mac gets there before the answers do.
         const { question, sessionId } = JSON.parse(how.body), result = make(question), text = new TextEncoder();
-        // What the live page is to tell the app of a round, until it does (iphone/phone.ts in khglynn/eachie). Then `tell` can go.
-        const who = MODELS.map(() => 'wait'), tell = (stage) => webkit.messageHandlers.kevinhg.postMessage({ round: { id: sessionId, question, who, stage, phone: 'made-up', makers: MODELS.map((m) => m.slice(0, 2)) } });
-        tell('asking');
         runs.set(sessionId, { result, ends: Date.now() + 9000 });
         return new Response(new ReadableStream({ async start(to) {
           const send = (type, data) => to.enqueue(text.encode('event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n'));
-          for (const i of [3, 0, 5, 7, 1, 6, 4, 2]) { await pause(differs(question).length ? 3000 : 5000); send('model_response', result.responses[i]); who[i] = 'in'; tell('asking'); }
-          send('synthesis_start', {}); tell('weaving'); await pause(1500);
-          send('complete', { result }); to.close(); tell('done');
-          webkit.messageHandlers.kevinhg.postMessage({ glance: { last: { id: sessionId, question, who: MODELS.map((m) => (differs(question).includes(m[1]) ? 'no' : 'yes')), said: differs(question).length ? 'Six to two' : 'All eight agree' } } });
+          for (const i of [3, 0, 5, 7, 1, 6, 4, 2]) { await pause(differs(question).length ? 3000 : 5000); send('model_response', result.responses[i]); }
+          send('synthesis_start', {}); await pause(1500);
+          send('complete', { result }); to.close();
         } }), { headers: { 'Content-Type': 'text/event-stream' } });
       };
     })();

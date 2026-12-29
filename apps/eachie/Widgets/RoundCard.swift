@@ -2,13 +2,14 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// A question on its way round the eight. Each one that answers joins the web.
+/// A question on its way round the eight. Each one that answers joins the web. The words of it are only in the Dynamic Island, held open,
+/// which is never there on a locked phone.
 struct RoundActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoundAttributes.self) { context in
             HStack(spacing: 14) {
                 Split(who: context.state.who).frame(width: 110, height: 110)
-                Words(round: context.state, size: 22)
+                Quiet(round: context.state)
             }
             .padding(EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 16))
             .background { Back(name: "BackCard") { LinearGradient(colors: [.night.opacity(0.3), .night.opacity(0.8)], startPoint: .leading, endPoint: UnitPoint(x: 0.4, y: 0.5)) } }
@@ -40,6 +41,16 @@ struct RoundActivity: Widget {
     }
 }
 
+private struct Quiet: View {
+    let round: Round
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(round.line).font(.serif(30)).foregroundStyle(Color.silk).lineLimit(2).minimumScaleFactor(0.7)
+            if let under = round.quiet { Text(under).font(.sans(15, bold: true)).foregroundStyle(Color.mist).lineLimit(1).minimumScaleFactor(0.8) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
 private struct Words: View {
     let round: Round, size: CGFloat
     var body: some View {
