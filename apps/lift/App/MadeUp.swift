@@ -1,4 +1,5 @@
 #if DEBUG
+import UIKit
 import WebKit
 
 /// What Lift's page is to say for the widgets (site/public/glance.js in khglynn/wkt), for the Simulator check, until the live site has
@@ -7,7 +8,19 @@ import WebKit
     func hear(_ message: [String: Any]) {}
     func opened(_ web: WKWebView) {
         guard ProcessInfo.processInfo.environment["LIFT_MADE_UP"] != nil else { return }
-        web.configuration.userContentController.addUserScript(WKUserScript(source: Self.said, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        // Asked of the page once it's up. Put in it to run as it loads, this never ran on GitHub's Macs after Lift's page changed on
+        // December 28, 2026, and nothing said why. What goes wrong now is written over the page, for the check's picture.
+        Task {
+            while (try? await web.evaluateJavaScript("!!(window.LIFT && LIFT.beast && LIFT.world && window.DATA && DATA.worlds)")) as? Bool != true { try? await Task.sleep(for: .seconds(1)) }
+            do { _ = try await web.evaluateJavaScript(Self.said + "\n0") }
+            catch {
+                let words = UILabel(frame: CGRect(x: 8, y: 60, width: 380, height: 200))
+                words.text = "\((error as NSError).userInfo)"
+                words.numberOfLines = 0
+                words.backgroundColor = .white
+                web.addSubview(words)
+            }
+        }
     }
 
     /// The pictures are the live site's own engine printing one of its own posters and its own alligator, whose back and arms are said to be
@@ -17,7 +30,6 @@ import WebKit
       const said = document.createElement('button'); said.style.cssText = 'position:fixed;left:8px;top:60px;z-index:99999;background:#fff;color:#000'; document.body.append(said);
       const at = (words) => { said.textContent = words; }; at('Waiting for the page'); addEventListener('unhandledrejection', (e) => at(said.textContent + ': ' + e.reason));
       const send = (x) => webkit.messageHandlers.kevinhg.postMessage(x), wait = (ms) => new Promise((go) => setTimeout(go, ms));
-      while (!window.LIFT?.beast || !window.LIFT.world || !window.DATA?.worlds) await wait(500);
       await wait(6000);
       const { world: W, press: P, beast: B, next: N } = LIFT, slug = 'push-pull-legs', { light, dark } = DATA.worlds[slug].inks, k = 3, card = Math.round(innerWidth - 24);
       at('Fetching the poster'); await W.set(slug); await wait(3000);

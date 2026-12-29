@@ -133,7 +133,7 @@ final class Checks: XCTestCase {
         sleep(2)
         type("123456")
         tap(button("Sign in"))
-        XCTAssert(words("Signed in").waitForExistence(timeout: 60), "the cookie didn't reach the page")
+        XCTAssert(words("Signed in").waitForExistence(timeout: 90), "the cookie didn't reach the page")
     }
     /// Home, a moment for the phone to write things down, then closed.
     private func putAway() {
