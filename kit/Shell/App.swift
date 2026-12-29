@@ -12,6 +12,8 @@ enum App {
     /// The domain of the sign-in that stands in front of the whole site (Cloudflare Access's). It opens in here like a page of the
     /// site's, because the cookie it leaves behind is what lets the site open, and another browser's cookie does nothing for this one.
     static let door = info["KHGDoor"] as? String
+    /// The page may make a sound before anyone has touched it, which a browser doesn't let it.
+    static let sounds = info["KHGSounds"] as? Bool ?? false
     /// The headline's typeface, one of UIAppFonts. The phone's own without one.
     static let face = info["KHGFace"] as? String
     /// What the screen for no signal says, under its headline.

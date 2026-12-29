@@ -12,6 +12,7 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate, WKS
         // other site can be opened in this view: those go to the browser, or to SignIn.
         if let carried { carried.prepare(config) } else { config.limitsNavigationsToAppBoundDomains = true }
         config.allowsInlineMediaPlayback = true
+        if App.sounds { config.mediaTypesRequiringUserActionForPlayback = [] }
         config.applicationNameForUserAgent = App.userAgent
         config.userContentController.add(self, name: "kevinhg")
         App.shop?.dress(config.userContentController)

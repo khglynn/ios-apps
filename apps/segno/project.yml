@@ -1,0 +1,47 @@
+# Segno: https://segno.kevinhg.com, from khglynn/sheet-music (app/src/page). What it does that the site can't is hear a digital piano,
+# by cable or Bluetooth (App/Piano.swift).
+#
+# Kevin's songbooks are behind his Vercel login, which opens in Apple's own sign-in sheet (kit/Shell/SignIn.swift). For that the site has
+# to name this app in /.well-known/apple-app-site-association before a phone installs it.
+name: Segno
+include: [../../kit/app.yml]
+targets:
+  Segno:
+    templates: [App]
+    sources: [App]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.segno }
+      configs: { Debug: { ENABLE_USER_SCRIPT_SANDBOXING: NO } }         # for the script below
+    scheme: { testTargets: [Checks] }
+    # iOS lets only an app that plays in the background be a piano to others, and the Simulator's made-up one (App/MadeUp.swift) has to be.
+    # Segno itself doesn't, so no build for a phone says it does.
+    postBuildScripts:
+      - name: Let the Simulator have a made-up piano
+        basedOnDependencyAnalysis: false
+        inputFiles: [$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)]
+        script: |
+          [ "$CONFIGURATION" = Debug ] && [ "$PLATFORM_NAME" = iphonesimulator ] || exit 0
+          PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" > /dev/null 2>&1 || /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Segno
+        UIUserInterfaceStyle: Light                       # the page is paper, day and night
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]   # and upright, from the kit
+        KHGSite: https://segno.kevinhg.com/
+        KHGSounds: true
+        KHGSignIn: https://segno-door
+        KHGSignInReturn: /in/done
+        KHGNoSignal: Segno needs one to start with. Music you’ve opened before is kept on this phone.
+        WKAppBoundDomains: [segno.kevinhg.com]
+        NSMicrophoneUsageDescription: Segno listens to your piano to hear which notes you play. Nothing is recorded, and no sound leaves this phone.
+        NSBluetoothAlwaysUsageDescription: Finds a digital piano that plays over Bluetooth.
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.developer.associated-domains: [webcredentials:segno.kevinhg.com]
+  Checks:
+    templates: [Checks]
+    sources: [Checks]
+    dependencies: [{ target: Segno }]
