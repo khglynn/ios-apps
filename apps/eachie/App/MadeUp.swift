@@ -16,14 +16,10 @@ import WebKit
         var next = round
         if let at = [3, 0, 5, 7, 1, 6, 4, 2].first(where: { $0 < round.who.count && round.who[$0] == "wait" }) { next.who[at] = "in"; return next }
         let responses: [[String: Any]] = zip(names, round.who).map { ["modelId": $0[0] + "/made-up", "success": $1 == "in"] }
-        let synthesis = round.question.contains("houseplants") ? #"""
+        let synthesis = #"""
         TL;DR: Not so you’d notice. An open window does far more.
 
         SPLIT: {"agree": ["Claude", "GPT", "Gemini", "Grok", "DeepSeek", "Mistral", "Qwen", "Muse"], "differ": []}
-        """# : #"""
-        TL;DR: A little dish soap is fine.
-
-        SPLIT: {"agree": ["Claude", "GPT", "Gemini", "Mistral", "Qwen", "Muse"], "differ": ["Grok", "DeepSeek"]}
         """#
         return round.after(["finished": true, "result": ["responses": responses, "synthesis": synthesis] as [String: Any]], makers: names)
     }

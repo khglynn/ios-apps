@@ -2,15 +2,17 @@ import Foundation
 
 /// A question on its way round the eight models, as Eachie's page tells it (iphone/glance.ts in khglynn/eachie). It's what the card on
 /// the lock screen and in the Dynamic Island says.
+///
+/// Never what was asked, or the answer: a question can be private, and anyone can read a lock screen, or the wrist the card buzzes. iOS doesn't tell
+/// a card whether the phone is locked. The island opens by itself as the answer lands, and Apple doesn't say whether it can over a lock screen. An app
+/// hears of the lock ten seconds late, if it's still running. So iOS isn't handed the words at all.
 struct Round: Codable, Hashable {
-    var id: String, question: String
+    var id: String
     /// How each model stands, in the order they go round the web, in the page's words: `wait`, `in`, `yes`, `no`, or `gone` for one that
     /// never answered. `yes` and `no` are the two sides, once it's known who agrees.
     var who: [String]
     /// `asking`, `weaving` (they're all in, and being read), `done` or `lost`, and one of the app's own: `left`, when it can't follow any longer.
     var stage: String
-    /// The answer in a sentence.
-    var lead: String?
 
     var waits: Bool { stage == "asking" || stage == "weaving" }
     private func count(_ these: String...) -> Int { who.filter(these.contains).count }
@@ -34,13 +36,8 @@ struct Round: Codable, Hashable {
         default: return "Tap for the answer"
         }
     }
-    /// The same without what was asked or answered, for a phone that's locked. The Dynamic Island opens by itself as the answer lands, and Apple
-    /// doesn't say whether it can over a lock screen.
-    var hushed: Round { var some = self; some.question = ""; some.lead = nil; return some }
-
-    /// What goes under `line` where anyone can read it: the lock screen, the wrist it buzzes, and all of a hushed one. A question can be private
-    /// and so can its answer, and iOS doesn't tell a card whether the phone is locked, so neither is ever said there.
-    var quiet: String? {
+    /// What goes under it.
+    var under: String? {
         switch stage {
         case "asking": return "They have your question"
         case "done": return "Tap to read it"
@@ -69,9 +66,7 @@ extension Round {
         next.stage = answered.isEmpty ? "lost" : "done"
         let said = result["error"] is String ? "" : result["synthesis"] as? String ?? "", marks = CharacterSet(charactersIn: " \t*_`")
         for line in said.split(separator: "\n").map({ $0.trimmingCharacters(in: marks) }) {
-            if line.uppercased().hasPrefix("TL;DR"), next.lead == nil {
-                next.lead = String(line.dropFirst(5)).trimmingCharacters(in: marks.union(CharacterSet(charactersIn: ":"))).replacingOccurrences(of: "**", with: "")
-            } else if line.hasPrefix("SPLIT"), let open = line.firstIndex(of: "{"), let sides = try? JSONSerialization.jsonObject(with: Data(line[open...].utf8)) as? [String: Any] {
+            if line.hasPrefix("SPLIT"), let open = line.firstIndex(of: "{"), let sides = try? JSONSerialization.jsonObject(with: Data(line[open...].utf8)) as? [String: Any] {
                 let agree = sides["agree"] as? [String] ?? [], differ = sides["differ"] as? [String] ?? [], all = agree + differ
                 // It counts only when it adds up: everyone who answered is on one side, and nobody else is.
                 guard all.count == answered.count, Set(all) == Set(answered), agree.count > 1, agree.count >= differ.count else { continue }
