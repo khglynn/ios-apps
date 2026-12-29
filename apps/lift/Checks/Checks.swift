@@ -28,7 +28,7 @@ final class Checks: XCTestCase {
         XCTAssert(more.waitForExistence(timeout: 30), "the set wasn't logged")
         for _ in 1...6 { tap(more) }                              // a rest a slow Mac has time to look at
         picture("4 resting")
-        island(as: "5 the island")
+        island(as: "5 the island", lowest: "Set 2 of")
         lock()
         picture("6 the card")
         let always = phone.buttons["Allow"]                       // asked under the first card
@@ -37,7 +37,7 @@ final class Checks: XCTestCase {
         sleep(3)
         picture("8 the card says LIFT")
         XCUIDevice.shared.press(.home)
-        sleep(2)
+        sleep(6)                                                  // iOS brings it back a moment after the phone is unlocked
         picture("9 the island says LIFT")
     }
 
