@@ -74,7 +74,7 @@ import UIKit
         round.lead = round.lead.map { String($0.prefix(240)) }
         let content = ActivityContent(state: round, staleDate: nil)
         if let card = cards.first(where: { $0.activityState == .active }) {
-            await card.update(content, alertConfiguration: buzz ? AlertConfiguration(title: "\(round.line)", body: "\(round.question)", sound: .default) : nil)
+            await card.update(content, alertConfiguration: buzz ? AlertConfiguration(title: "\(round.line)", body: "\(round.quiet ?? "")", sound: .default) : nil)
         } else if round.waits, ActivityAuthorizationInfo().areActivitiesEnabled { _ = try? Activity.request(attributes: RoundAttributes(), content: content) }
     }
 }

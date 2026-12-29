@@ -1,6 +1,6 @@
 import Foundation
 
-/// A question on its way round the eight models, as Eachie's page tells it (iphone/phone.ts in khglynn/eachie). It's what the card on
+/// A question on its way round the eight models, as Eachie's page tells it (iphone/glance.ts in khglynn/eachie). It's what the card on
 /// the lock screen and in the Dynamic Island says.
 struct Round: Codable, Hashable {
     var id: String, question: String
@@ -32,6 +32,15 @@ struct Round: Codable, Hashable {
         case "done": return count("yes") == 0 ? "Your answer is here" : count("no") == 0 ? (count("yes") == 2 ? "Both agree" : "All \(word(count("yes")).lowercased()) agree") : "\(word(count("yes"))) to \(word(count("no")).lowercased())"
         case "lost": return "Nobody answered. Ask it again"
         default: return "Tap for the answer"
+        }
+    }
+    /// What goes under `line` where anyone can read it: the lock screen, and the wrist it buzzes. A question can be private and so can its
+    /// answer, and iOS doesn't tell a card whether the phone is locked, so neither is ever said there.
+    var quiet: String? {
+        switch stage {
+        case "asking": return "They have your question"
+        case "done": return "Tap to read it"
+        default: return nil
         }
     }
 }

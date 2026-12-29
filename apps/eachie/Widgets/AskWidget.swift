@@ -72,7 +72,8 @@ private struct Wide: View {
                     HStack(spacing: 8) {
                         Split(who: last.who).frame(width: 28, height: 28).padding(.vertical, -4).padding(.leading, -4)
                         Text(last.said).font(.sans(13.5, bold: true)).foregroundStyle(Color.silk).layoutPriority(1)
-                        Text(last.question).font(.sans(13.5)).foregroundStyle(Color.mist)
+                        // A swipe on a locked phone can bring widgets up too. iOS hides this there for somebody who has asked it to.
+                        Text(last.question).font(.sans(13.5)).foregroundStyle(Color.mist).privacySensitive()
                         Spacer(minLength: 0)
                     }
                     .lineLimit(1)
