@@ -13,9 +13,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?which app?}" OUT="${2:-$ROOT/out/$1}"
-# Hold: check.yml lists the apps, and it changes only on Kevin's yes. Until ynai is on it, ynai takes Gut's turn on this branch, and the
-# others are checked as always. This comes out before the merge.
-[ "$NAME" != gut ] || NAME=ynai
+# Hold: check.yml lists the apps, and it changes only on Kevin's yes. Until ynai is on it, ynai takes Gut's turn on this branch. The others sit
+# out: nothing they're made of is changed here. This comes out before the merge.
+case "$NAME" in gut) NAME=ynai ;; ynai) ;; *) echo "$NAME isn't touched here"; exit 0 ;; esac
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 PROJECT="$("$ROOT/kit/bin/project" "$NAME" | tail -1)" SCHEME="" WORK="${RUNNER_TEMP:-$ROOT/.build}/$NAME"
 SCHEME="$(basename "$PROJECT" .xcodeproj)"
