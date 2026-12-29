@@ -10,6 +10,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 | **The Voting App** (`apps/voting`) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | **Gut** (`apps/gut`) | gut.kevinhg.com, khglynn/gut. Private: Kevin's own | the live site, from behind its sign-in | `com.kevinhg.gut`, Apple ID 6851961793. TestFlight for him alone, so no tip and no App Store page |
 | **Eachie** (`apps/eachie`) | eachie.ai, khglynn/eachie `iphone/` | carries one page made for it, at eachie.ai/iphone. The live site's sign-in sends a first visit to another address and back, which an app can't follow | `com.kevinhg.eachie`, Apple ID 6851961354 |
+| **ynai** (`apps/ynai`) | ynai.app, khglynn/ynai `web/` | the live site, which has only made-up purchases. One can be filed from the lock screen | `com.kevinhg.ynai`, not registered yet, and `check.yml` doesn't list it yet |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.
@@ -49,7 +50,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
-A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, and Eachie's in `apps/eachie/App/Features.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
+A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, Eachie's in `apps/eachie/App/Features.swift`, and ynai's in `apps/ynai/App/Filing.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
 
 ## From a change to his phone
 
@@ -76,4 +77,6 @@ These came from Apple's and WebKit's own pages and code. The first and third hav
 - **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed. No app uses this yet: Lift leaves Connect Hevy out until Hevy has approved it.
 - **A lock screen card can't be changed by an app that isn't running.** Lift's first build has none: a notification rings when the rest is over. A card would take the time the rest ends as its stale date, and be drawn again then (one is in this repo's first commit).
 - **`alert()`, `confirm()` and `window.print()` do nothing** in an app's web view, and choosing a photo closes the app unless its `project.yml` says why it wants the camera.
+- **iOS starts an app to answer a notification's button without showing it,** and with no page open. So what was tapped is kept, and the page asks for it the next time it's looked at (`apps/ynai/App/Filing.swift`).
+- **Xcode's touch can't hold a notification open on the lock screen,** or in Notification Center: however long, it counts as a tap there (iOS 26.2 and 26.5). As a banner over the Home Screen the same one opens, so that's where ynai's check files a purchase.
 - **The archive is signed ad hoc** and Apple signs it at the export. Xcode's automatic signing would want a phone registered with Apple.
