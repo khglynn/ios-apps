@@ -1,7 +1,7 @@
 import XCTest
 
-/// ynai opened in the Simulator, and one of its made-up purchases sent, held and filed. kit/bin/simulator runs these in order: those named
-/// MadeUp use the page as it's about to be (made-up/site.py), and the last is on a phone that never had the app, with the site out of reach.
+/// ynai opened in the Simulator, and one of its made-up purchases sent, held and filed. kit/bin/simulator runs these in order, against the
+/// live site, and the last is on a phone that never had the app, with the site out of reach.
 ///
 /// The purchase is looked at on the lock screen, and held as it comes down over the Home Screen. It's the same notification with the same
 /// four answers, but Xcode's touch, however long, is only a tap to a lock screen (iOS 26.2 and 26.5, December 29, 2026).
@@ -10,7 +10,7 @@ final class Checks: XCTestCase {
     override func setUp() { continueAfterFailure = false }
     override func tearDown() { if testRun?.totalFailureCount ?? 0 > 0 { picture("failed, \(name.filter(\.isLetter))") } }
 
-    func test1_MadeUp_Filed() {
+    func test1_Filed() {
         opened()
         picture("1 opens")
         sendOne(allowing: true)
@@ -26,11 +26,11 @@ final class Checks: XCTestCase {
         app.activate()
         XCTAssert(words("STAMPED! H-E-B is in Groceries").waitForExistence(timeout: 20), "the page didn’t hear")
         picture("5 and ynai knows")
-        if theNewPage { XCTAssert(words("8 of 8 selected").exists, "it’s still on the list") }
+        XCTAssert(words("8 of 8 selected").exists, "it’s still on the list")
     }
 
     /// "Stamped!" comes without a sound or a banner, so there'd be nothing to hold. YNAI_LOUD gives it one, in a debug build.
-    func test2_MadeUp_TakenBackThenPickAnother() {
+    func test2_TakenBackThenPickAnother() {
         app.launchEnvironment = ["YNAI_LOUD": "1"]
         opened()
         sendOne(allowing: false)
@@ -43,12 +43,12 @@ final class Checks: XCTestCase {
         hold("Looks like Groceries", for: "Pick another")
         press("Pick another")
         XCTAssert(app.wait(for: .runningForeground, timeout: 20), "Pick another didn’t open ynai")
-        XCTAssert((theNewPage ? app.webViews.textFields.firstMatch : words("H-E-B, pick another")).waitForExistence(timeout: 20), "its categories aren’t open")
+        XCTAssert(app.webViews.textFields.firstMatch.waitForExistence(timeout: 20), "its categories aren’t open")
         sleep(1)
         picture("7 pick another")
     }
 
-    func test2b_MadeUp_OnTheLockScreen() {
+    func test2b_OnTheLockScreen() {
         opened()
         sendOne(allowing: false)
         look(at: "Looks like Groceries", as: "8 on the lock screen")
@@ -59,9 +59,6 @@ final class Checks: XCTestCase {
         XCTAssert(app.buttons["Try again"].waitForExistence(timeout: 90))
         picture("9 first open with no signal")
     }
-
-    /// The page with its own half of this (khglynn/ynai#172). The stand-in only says it heard.
-    private var theNewPage: Bool { words("Bug or idea?").exists }
 
     private func opened() {
         app.launch()
