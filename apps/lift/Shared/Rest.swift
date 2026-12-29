@@ -32,7 +32,8 @@ extension Rest {
         art = maybe(.art)
     }
     init?(_ said: Any) {
-        guard let said = said as? [String: Any], JSONSerialization.isValidJSONObject(said), let data = try? JSONSerialization.data(withJSONObject: said),
+        // A page can say what JSON can't (NaN, a date), and one of those would lose all the rest. So each is looked at by itself.
+        guard let said = (said as? [String: Any])?.filter({ JSONSerialization.isValidJSONObject([$0.value]) }), let data = try? JSONSerialization.data(withJSONObject: said),
               let rest = try? JSONDecoder().decode(Rest.self, from: data) else { return nil }
         self = rest
     }

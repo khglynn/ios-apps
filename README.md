@@ -63,7 +63,7 @@ Each is a small program inside the app that iOS runs without it, so it can't ope
 - `{glance: {…}}` is a few facts, in whatever words that app's widgets read. When something will change by itself (rest today, ready on Wednesday), the page sends a list of what's true and from when, and iOS turns the page of it with nothing running. `{glance: null}` takes them back.
 - `{pictures: {"a-name": "data:image/…"}}` goes first. A page's own engine prints them, so a workout somebody made up last night has its animal on the lock screen, and no artwork has to be in this repo.
 - An app that has widgets says `Glance/1` in its user agent. A page makes pictures only for that.
-- **iOS doesn't tell a card whether the phone is locked,** and hides what's marked `privacySensitive` only for someone who has turned that on in Settings. So what's private is never on the lock screen: Eachie's card says how many have answered there, and what was asked only in the Dynamic Island, which a locked phone doesn't show.
+- **iOS doesn't tell a card whether the phone is locked,** and hides what's marked `privacySensitive` only for someone who has turned that on in Settings. So what's private is never on the lock screen: Eachie's card says how many have answered there, and what was asked only in the Dynamic Island. That opens by itself for an update with an alert, and Apple doesn't say whether it can over a lock screen, so Eachie takes the words off it when the phone locks (`protectedDataWillBecomeUnavailable`, which a running app hears). The Simulator has no passcode, so only a phone shows that.
 
 | | Widget | On the lock screen and in the Dynamic Island |
 |---|---|---|

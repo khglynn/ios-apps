@@ -9,11 +9,19 @@ import UIKit
 @MainActor final class RoundCard: Feature {
     private var round: Round?, asker: Asker?
     private var last = Task {}, following: Task<Void, Never>?
+    /// iOS tells an app that's running the moment a phone with a passcode locks, and never tells a card.
+    private var locked = false
 
     func start() {
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.follow() } }
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.back() } }
+        center.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.locks(true) } }
+        center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.locks(false) } }
+    }
+    private func locks(_ now: Bool) {
+        locked = now
+        if round != nil { show(again: true) }
     }
 
     func hear(_ message: [String: Any]) {
@@ -60,12 +68,12 @@ import UIKit
         return round.after(file, makers: asker.makers)
     }
 
-    /// One change to the card at a time, in the order they came.
-    private func show() {
+    /// One change to the card at a time, in the order they came. `again` is the same news, so it doesn't buzz for it twice.
+    private func show(again: Bool = false) {
         let away = UIApplication.shared.applicationState == .background
         // Done with Eachie open: it's on the screen already.
-        let round = self.round.flatMap { $0.waits || away ? $0 : nil }
-        last = Task { [last] in await last.value; await Self.put(round, buzz: away && round?.stage == "done") }
+        let round = self.round.flatMap { $0.waits || away ? $0 : nil }.map { locked || !UIApplication.shared.isProtectedDataAvailable ? $0.hushed : $0 }
+        last = Task { [last] in await last.value; await Self.put(round, buzz: away && round?.stage == "done" && !again) }
     }
     private static func put(_ round: Round?, buzz: Bool) async {
         let cards = Activity<RoundAttributes>.activities
