@@ -1,4 +1,5 @@
-# Lift: https://lift.kevinhg.com, from khglynn/wkt (site/). What it does that the site can't is ring when a rest is over.
+# Lift: https://lift.kevinhg.com, from khglynn/wkt (site/). What it does that the site can't is time a rest
+# with the phone locked: a card there and in the Dynamic Island, and a buzz when it's over. And say which workout is next.
 #
 # Connecting Hevy isn't in the app: Hevy hasn't approved Lift yet, and the site leaves it out in here (site/public/app.js). When it comes
 # back it needs KHGSignIn (https://hevy.com/oauth/authorize), KHGSignInReturn (/hevy/back) and the associated domains applinks: and
@@ -8,7 +9,8 @@ include: [../../kit/app.yml]
 targets:
   Lift:
     templates: [App]
-    sources: [App]
+    sources: [App, Shared]
+    dependencies: [{ target: LiftWidgets }]
     settings:
       base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.lift }
     scheme: { testTargets: [Checks, ShopChecks] }
@@ -21,6 +23,7 @@ targets:
         KHGNoSignal: Lift needs it once, the first time. After that it opens anywhere, and your sets are saved on this phone.
         WKAppBoundDomains: [lift.kevinhg.com]
         UIAppFonts: [BarlowCondensed-BlackItalic.ttf]
+        NSSupportsLiveActivities: true
         NSCameraUsageDescription: Take a photo of a workout, and Lift makes it one you can train.
         NSLocationWhenInUseUsageDescription: Shows the gyms near you on the map. Where you are stays on this phone.
         NSPhotoLibraryAddUsageDescription: Saves the poster of a workout you finished to your photos.
@@ -28,6 +31,21 @@ targets:
       path: Generated/App.entitlements
       properties:
         com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.application-groups: [group.com.kevinhg.lift]
+  LiftWidgets:
+    templates: [Widgets]
+    sources: [Widgets, Shared]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.lift.widgets }
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Lift
+        UIAppFonts: [BarlowCondensed-BlackItalic.ttf, Barlow-SemiBold.ttf, LiftMelt.ttf, LiftMeltClock.ttf]
+    entitlements:
+      path: Generated/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.kevinhg.lift]
   Checks:
     templates: [Checks]
     sources: [Checks]

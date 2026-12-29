@@ -30,6 +30,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/Shell/Shop.swift`, `ShopDoor.swift`, `AppleTill.swift`, `tips.js` | The monthly tip every app can take, and the sheet for it. `kit/SHOP.md` is all about it |
 | `kit/ShopChecks/` | The tip against Apple's own test store, in the Simulator |
 | `kit/Shell/Files.swift` | A file a page offers to download, handed to the share sheet |
+| `kit/Shell/Glances.swift`, `kit/Glance/` | What the page says for the app's widgets, and the folder the two share (below) |
 | `kit/app.yml` | What every app's Xcode project has in common |
 | `kit/bin/project <app>` | Makes the Xcode project. It's never checked in |
 | `kit/bin/simulator <app>` | Opens the app in the Simulator, uses it, cuts the signal, and takes pictures, its icon on the Home Screen among them (`kit/test/Checks/`) |
@@ -37,7 +38,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/bin/keeps-up` | Does such an app take a change from its live site? `simulator` runs it |
 | `kit/test/site-store` | Tests `SiteStore.swift` on any Mac, with no Xcode |
 | `kit/test/shop`, `tips`, `products.test.mjs` | Test the tip, the same way |
-| `kit/test/spoken` | How Eachie puts a spoken question together (`apps/eachie/App/Spoken.swift`) |
+| `kit/test/spoken`, `round` | How Eachie puts a spoken question together (`apps/eachie/App/Spoken.swift`), and what its card says of one on its way (`Shared/Round.swift`) |
 | `kit/test/types [app ...]` | Checks an app's Swift against Apple's frameworks on any Mac, with no Xcode. It builds nothing |
 | `kit/store/push-listing.mjs <app>` | Sends an app's App Store page, `apps/<app>/store/listing.json` and its pictures, to Apple. Without `--write` it only says what would change, and it can't submit an app: that press is Kevin's |
 | `kit/store/on-his-phone.mjs [app]` | Can Kevin open it in TestFlight? Reads every app's builds, testing groups and testers back from Apple, Festival's too. `testflight` runs it last |
@@ -45,11 +46,28 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/bin/testflight <app>` | Builds, signs and sends it, then waits until he can open it. The top of the file says how signing works and why |
 | `apps/<app>/project.yml` | That app's name, site, permissions and parts |
 | `apps/<app>/App/` | Its icon (flat 1024 px squares: `icon.png`, and where there's one, `icon-dark.png` and `icon-tinted.png`), colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
-| `apps/<app>/Checks/` | What the Simulator run does with it |
+| `apps/<app>/Widgets/`, `Shared/` | Its widgets, and its card on the lock screen and in the Dynamic Island. `Shared` is in the app as well: typefaces, and what's on the card |
+| `apps/<app>/Checks/` | What the Simulator run does with it. `kit/test/Checks/Glances.swift` puts a widget on the Home Screen, locks the phone and holds the Dynamic Island open |
 | `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
 A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, and Eachie's in `apps/eachie/App/Features.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
+
+## Widgets, and the card on the lock screen
+
+Each is a small program inside the app that iOS runs without it, so it can't open the page or ask it anything. **The page says it all ahead of time**, and the app puts it in a folder the two share:
+
+- `{glance: {…}}` is a few facts, in whatever words that app's widgets read. When something will change by itself (rest today, ready on Wednesday), the page sends a list of what's true and from when, and iOS turns the page of it with nothing running. `{glance: null}` takes them back.
+- `{pictures: {"a-name": "data:image/…"}}` goes first. A page's own engine prints them, so a workout somebody made up last night has its animal on the lock screen, and no artwork has to be in this repo.
+- An app that has widgets says `Glance/1` in its user agent. A page makes pictures only for that.
+
+| | Widget | On the lock screen and in the Dynamic Island |
+|---|---|---|
+| Lift | The workout that's next (`NextWorkout.swift`) | The rest between sets, from `{rest}` (`App/RestClock.swift`, `Widgets/RestCard.swift`) |
+| Eachie | Ask out loud, or type (`AskWidget.swift`) | Who has answered so far, from `{round}` (`App/RoundCard.swift`, `Widgets/RoundCard.swift`) |
+| Gut | What's left today, and how a meal sat (`Left.swift`) | No card |
+
+A widget has a bundle id of its own, `<the app's>.widgets`, and shares an App Group, `group.<the app's>`. Both are in `project.yml`, and the first TestFlight build after they're merged registers them at Apple for good. So that merge waits for Kevin.
 
 ## From a change to his phone
 
@@ -74,6 +92,7 @@ These came from Apple's and WebKit's own pages and code. The first and third hav
 
 - **A service worker only runs in an app** on a site listed under `WKAppBoundDomains`, with `limitsNavigationsToAppBoundDomains` on. That also keeps every other site out of the app's own view, so those open in the browser.
 - **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed. No app uses this yet: Lift leaves Connect Hevy out until Hevy has approved it.
-- **A lock screen card can't be changed by an app that isn't running.** Lift's first build has none: a notification rings when the rest is over. A card would take the time the rest ends as its stale date, and be drawn again then (one is in this repo's first commit).
+- **A lock screen card can't be changed by an app that isn't running.** A clock on it runs by itself, and it's drawn once more at its stale date: that's how Lift's says LIFT when the rest is over. Eachie's follows a question for the half minute iOS gives an app after it's put away, and then says to tap. Anything more needs a server that sends Apple's push messages, and there's none.
+- **A running clock can be set in pictures.** Lift's is in a typeface whose letters are pictures (`sbix`, as an emoji's are), made from the liquid metal on its glasses. In it `0:00` is written LIFT (`calt`, which Apple's clocks do, and not `liga`), because developers report iOS drawing a card late when its stale date is under two minutes away, and most rests are shorter.
 - **`alert()`, `confirm()` and `window.print()` do nothing** in an app's web view, and choosing a photo closes the app unless its `project.yml` says why it wants the camera.
 - **The archive is signed ad hoc** and Apple signs it at the export. Xcode's automatic signing would want a phone registered with Apple.
