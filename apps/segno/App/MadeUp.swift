@@ -1,5 +1,6 @@
 #if DEBUG
 import CoreMIDI
+import UIKit
 import WebKit
 
 /// Somebody at a digital piano, for the Simulator check, which has neither. Only a debug build has this, and only when the check asks for it
@@ -12,12 +13,20 @@ import WebKit
 
     func hear(_ message: [String: Any]) {}
     func start() {
-        guard let steps = ProcessInfo.processInfo.environment["SEGNO_PIANO"].flatMap(Int.init) else { return }
+        let asked = ProcessInfo.processInfo.environment["SEGNO_PIANO"]
+        // What the page says when somebody picks a digital piano and none is there.
+        if asked == "find" {
+            Task {
+                try? await Task.sleep(for: .seconds(12))
+                _ = try? await Page.web?.callAsyncJavaScript("webkit.messageHandlers.kevinhg.postMessage({ piano: 'find' })", contentWorld: .page)
+            }
+        }
+        guard let steps = asked.flatMap(Int.init) else { return }
         Task {
             try? await Task.sleep(for: .seconds(12))
             MIDIClientCreate("Somebody" as CFString, nil, nil, &client)
             let made = MIDISourceCreateWithProtocol(client, "Digital Piano" as CFString, ._1_0, &piano)
-            precondition(made == noErr, "this Simulator wouldn't make a piano: \(made)")
+            guard made == noErr else { return say("This Simulator wouldn’t make a piano: \(made)") }
             var played = 0
             while played < steps {
                 try? await Task.sleep(for: .milliseconds(350))
@@ -28,6 +37,9 @@ import WebKit
                 played += 1
             }
         }
+    }
+    private func say(_ trouble: String) {
+        Page.web?.window?.rootViewController?.present(UIAlertController(title: trouble, message: nil, preferredStyle: .alert), animated: true)
     }
     private func press(_ what: UInt32, _ key: Int, _ hard: UInt32) {
         var list = MIDIEventList(), word = 0x2000_0000 | what << 16 | UInt32(key) << 8 | hard

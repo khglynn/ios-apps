@@ -10,6 +10,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 | **The Voting App** (`apps/voting`) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | **Gut** (`apps/gut`) | gut.kevinhg.com, khglynn/gut. Private: Kevin's own | the live site, from behind its sign-in | `com.kevinhg.gut`, Apple ID 6851961793. TestFlight for him alone, so no tip and no App Store page |
 | **Eachie** (`apps/eachie`) | eachie.ai, khglynn/eachie `iphone/` | carries one page made for it, at eachie.ai/iphone. The live site's sign-in sends a first visit to another address and back, which an app can't follow | `com.kevinhg.eachie`, Apple ID 6851961354 |
+| **Segno** (`apps/segno`) | segno.kevinhg.com, khglynn/sheet-music `app/` | the live site. It hears a digital piano by cable or Bluetooth, which no browser on an iPhone can | `com.kevinhg.segno`, not registered yet |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.
@@ -49,7 +50,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
-A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, and Eachie's in `apps/eachie/App/Features.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
+A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, Eachie's in `apps/eachie/App/Features.swift`, and Segno's in `apps/segno/App/Piano.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
 
 ## From a change to his phone
 
@@ -73,7 +74,10 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 These came from Apple's and WebKit's own pages and code. The first and third haven't been seen on a phone or in the Simulator yet: say so here once they have.
 
 - **A service worker only runs in an app** on a site listed under `WKAppBoundDomains`, with `limitsNavigationsToAppBoundDomains` on. That also keeps every other site out of the app's own view, so those open in the browser.
-- **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed. No app uses this yet: Lift leaves Connect Hevy out until Hevy has approved it.
+- **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed. Segno is the first to use it, for Kevin's songbooks. Lift leaves Connect Hevy out until Hevy has approved it.
 - **A lock screen card can't be changed by an app that isn't running.** Lift's first build has none: a notification rings when the rest is over. A card would take the time the rest ends as its stale date, and be drawn again then (one is in this repo's first commit).
+- **A page can't make a sound by itself** in an app, as in Safari: not until somebody touches it. An app whose page answers a piano or a clock says `KHGSounds: true`.
+- **An app has to play in the background before iOS lets it be a piano to others** (`MIDISourceCreate`), though hearing one takes nothing. So Segno's made-up piano has that in the Simulator's build alone.
+- **A page's button that's on or off** (`aria-pressed`) is a switch in a Simulator check, not a button.
 - **`alert()`, `confirm()` and `window.print()` do nothing** in an app's web view, and choosing a photo closes the app unless its `project.yml` says why it wants the camera.
 - **The archive is signed ad hoc** and Apple signs it at the export. Xcode's automatic signing would want a phone registered with Apple.

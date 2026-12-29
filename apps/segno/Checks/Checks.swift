@@ -28,12 +28,17 @@ final class Checks: XCTestCase {
         tap(button("My piano"))
         sleep(3)
         picture("4 how do you want to play")
-        let piano = button("A digital piano")                    // the live page keeps it from phones until its half of this is out
-        guard piano.exists else { return }
-        tap(piano)
-        sleep(4)
+    }
+
+    /// The live page keeps "A digital piano" from phones until its half of this is out, so what that says to the app is said for it.
+    func test2b_BluetoothPianos() {
+        app.launchEnvironment = ["SEGNO_PIANO": "find"]
+        app.launch()
+        _ = opened()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
-        if ask.waitForExistence(timeout: 5) { picture("5 asks for Bluetooth"); ask.tap(); sleep(2) }
+        if ask.waitForExistence(timeout: 25) { picture("5 asks for Bluetooth"); ask.tap(); sleep(2) }
+        XCTAssert(app.navigationBars["Bluetooth pianos"].waitForExistence(timeout: 20), "no list of pianos nearby")
+        sleep(2)
         picture("6 Bluetooth pianos")
     }
 
@@ -64,7 +69,8 @@ final class Checks: XCTestCase {
         sleep(6)                                                 // it runs up to the bar it opens on
         return bar
     }
-    private func button(_ name: String) -> XCUIElement { app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", name)).firstMatch }
+    /// One that's on or off is a switch to iOS, and not a button.
+    private func button(_ name: String) -> XCUIElement { app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", name)).firstMatch }
     private func words(_ some: String) -> XCUIElement { app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", some)).firstMatch }
     /// Where it is on the screen: a page's own button can have something of the page's lying over it.
     private func tap(_ one: XCUIElement) {

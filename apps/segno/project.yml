@@ -11,7 +11,18 @@ targets:
     sources: [App]
     settings:
       base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.segno }
+      configs: { Debug: { ENABLE_USER_SCRIPT_SANDBOXING: NO } }         # for the script below
     scheme: { testTargets: [Checks] }
+    # iOS lets only an app that plays in the background be a piano to others, and the Simulator's made-up one (App/MadeUp.swift) has to be.
+    # Segno itself doesn't, so no build for a phone says it does.
+    postBuildScripts:
+      - name: Let the Simulator have a made-up piano
+        basedOnDependencyAnalysis: false
+        inputFiles: [$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)]
+        script: |
+          [ "$CONFIGURATION" = Debug ] && [ "$PLATFORM_NAME" = iphonesimulator ] || exit 0
+          PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" > /dev/null 2>&1 || /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" -c "Add :UIBackgroundModes:0 string audio" "$PLIST"
     info:
       path: Generated/App-Info.plist
       properties:
