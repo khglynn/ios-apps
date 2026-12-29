@@ -2,8 +2,8 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// A question on its way round the eight. Each one that answers joins the web. The words of it are only in the Dynamic Island, held open,
-/// which is never there on a locked phone.
+/// A question on its way round the eight. Each one that answers joins the web. The words of it are only in the Dynamic Island, open, and the
+/// app takes them off that too when the phone locks.
 struct RoundActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoundAttributes.self) { context in
@@ -22,7 +22,7 @@ struct RoundActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 14) {
                         Split(who: round.who, ground: .black).frame(width: 106, height: 106)
-                        Words(round: round, size: 22)
+                        if round.question.isEmpty { Quiet(round: round) } else { Words(round: round, size: 22) }
                     }
                     .padding(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 20))
                     .background { Back(name: "BackCard") { Color.black.opacity(0.35) }.mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.6))) }

@@ -34,8 +34,12 @@ struct Round: Codable, Hashable {
         default: return "Tap for the answer"
         }
     }
-    /// What goes under `line` where anyone can read it: the lock screen, and the wrist it buzzes. A question can be private and so can its
-    /// answer, and iOS doesn't tell a card whether the phone is locked, so neither is ever said there.
+    /// The same without what was asked or answered, for a phone that's locked. The Dynamic Island opens by itself as the answer lands, and Apple
+    /// doesn't say whether it can over a lock screen.
+    var hushed: Round { var some = self; some.question = ""; some.lead = nil; return some }
+
+    /// What goes under `line` where anyone can read it: the lock screen, the wrist it buzzes, and all of a hushed one. A question can be private
+    /// and so can its answer, and iOS doesn't tell a card whether the phone is locked, so neither is ever said there.
     var quiet: String? {
         switch stage {
         case "asking": return "They have your question"

@@ -28,7 +28,7 @@ final class Checks: XCTestCase {
         XCTAssert(more.waitForExistence(timeout: 30), "the set wasn't logged")
         for _ in 1...6 { tap(more) }                              // a rest a slow Mac has time to look at
         picture("4 resting")
-        island(as: "5 the island", lowest: "Set 2 of")
+        island(as: "5 the island")
         lock()
         picture("6 the card")
         let always = phone.buttons["Allow"]                       // asked under the first card

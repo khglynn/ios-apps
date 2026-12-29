@@ -33,6 +33,8 @@ import Foundation
             var it = split; it.stage = stage
             check(![it.line, it.quiet ?? ""].contains { $0.contains("soap") || $0.contains("drop") }, "a locked phone doesn't say what was asked, or the answer: \(it.line). \(it.quiet ?? "")")
         }
+        let hushed = (try? JSONEncoder().encode(split.hushed)).map { String(decoding: $0, as: UTF8.self) } ?? "soap"
+        check(!hushed.contains("soap") && !hushed.contains("drop") && split.hushed.line == split.line, "and once it's locked, iOS isn't even handed them: \(hushed)")
         check(asked.after(["error": "gone"], makers: makers) == asked && asked.after(file(all), makers: []) == asked, "nothing on file changes nothing")
         exit(failed == 0 ? 0 : 1)
     }
