@@ -1,14 +1,14 @@
 import XCTest
 
 /// Record OS opened in the Simulator, and its record a day put on the Home Screen and played from there. Nobody signs in to Spotify from
-/// here, so the wall is Kevin's, as it is for anyone who hasn't yet. kit/bin/simulator runs these in order: those named MadeUp use the page
-/// as it's about to be (made-up/site.py), and the last is on a phone that never had the app, with the site out of reach.
+/// here, so the wall is Kevin's, as it is for anyone who hasn't yet. kit/bin/simulator runs these in order, against the live site, and the
+/// last is on a phone that never had the app, with the site out of reach.
 final class Checks: XCTestCase {
     private let app = XCUIApplication(), phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     override func setUp() { continueAfterFailure = false }
     override func tearDown() { if testRun?.totalFailureCount ?? 0 > 0 { take("failed, \(name.filter(\.isLetter))") } }
 
-    func test1_MadeUp_TheWall() {
+    func test1_TheWall() {
         app.launch()
         let menu = button("RECORD OS")
         XCTAssert(menu.waitForExistence(timeout: 120), "the wall never came")
@@ -19,7 +19,7 @@ final class Checks: XCTestCase {
         take("2 the menu")
     }
 
-    func test2_MadeUp_ARecordOnTheHomeScreen() {
+    func test2_ARecordOnTheHomeScreen() {
         app.launch()
         XCTAssert(button("RECORD OS").waitForExistence(timeout: 120))
         sleep(12)
@@ -36,7 +36,7 @@ final class Checks: XCTestCase {
         take("4 played from the Home Screen")
     }
 
-    func test3_MadeUp_TheOtherSizes() {
+    func test3_TheOtherSizes() {
         addWidget(of: "Record OS", size: 1, as: "5 the wide one")
         addWidget(of: "Record OS", size: 0, as: "6 the small one")
     }

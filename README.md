@@ -51,7 +51,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `apps/<app>/App/` | Its icon (flat 1024 px squares: `icon.png`, and where there's one, `icon-dark.png` and `icon-tinted.png`), colours, and `AppFeatures`: what it does that its page can't. `products.json`: what it sells, and the words on that sheet |
 | `apps/<app>/Widgets/`, `Shared/` | Its widgets, and its card on the lock screen and in the Dynamic Island. `Shared` is in the app as well: typefaces, and what's on the card |
 | `apps/<app>/Checks/` | What the Simulator run does with it. `kit/test/Checks/Glances.swift` puts a widget on the Home Screen, locks the phone and holds the Dynamic Island open |
-| `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here, or one whose half isn't out yet: a stand-in at its address, for the checks named `MadeUp` |
+| `apps/<app>/made-up/site.py` | For a site nobody can sign in to from here: a made-up one at its address, for the checks named `MadeUp` |
 | `apps/<app>/store/` | Its App Store page: the words, the age rating answers, the reviewer's notes, the pictures, and the privacy answers Kevin types in by hand |
 
 A page talks to its app with `window.webkit?.messageHandlers?.kevinhg?.postMessage({...})`, and there's nothing there in a browser. The kit answers four in every app: `{buzz: …}` vibrates, `{print: "a title"}` opens the phone's print sheet, `{ready: …}` says a carried page painted, so its copy is good, and `{shop: …}` is the tip sheet's (`kit/SHOP.md`; a site only adds `<tip-jar></tip-jar>`). The rest are an app's own: Lift's are written down at the top of `site/public/app.js` in khglynn/wkt, and Eachie's in `apps/eachie/App/Features.swift`. An app answers its page with `Page.tell("an-event", [...])`, a window event. A phone can have an older app than the page it opens, so messages get added to and never change what they mean.
@@ -84,7 +84,7 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 
 ## A new app
 
-1. Copy `apps/recordos` without `made-up/`, the plainest one. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. For an app with no widget, leave out `Widgets/`, its target, the App Group and `Glances()`; for one that signs in nowhere else, the `KHGSignIn` lines and the associated domains. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
+1. Copy `apps/recordos`, the plainest one. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. For an app with no widget, leave out `Widgets/`, its target, the App Group and `Glances()`; for one that signs in nowhere else, the `KHGSignIn` lines and the associated domains. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
 2. Add it to the lists in `check.yml` and `keep-fresh.yml`, and copy `lift-testflight.yml`.
 3. Its record in App Store Connect is made by hand, by Kevin or in his Chrome: register the bundle id, then New App. The first build makes its testing group with him in it, and Apple emails him the invite.
 4. Add its row to the table above.
