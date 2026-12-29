@@ -111,6 +111,7 @@ private struct Names: View {
             Text(record.name).font(.terminal(size, .bold)).lineLimit(lines)
             Text(record.artist).font(.terminal(size - 3)).foregroundStyle(Color.dim).lineLimit(1)
         }
+        .minimumScaleFactor(0.7)                                  // a long one gets smaller before it's cut
     }
 }
 private struct Spotify: View { var body: some View { Image("Spotify").resizable().scaledToFit().frame(width: 74).accessibilityLabel("On Spotify") } }

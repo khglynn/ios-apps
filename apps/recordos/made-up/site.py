@@ -3,7 +3,7 @@ and until that's live this passes on the copy Vercel makes of it. Once it is, th
 checks use the site itself.
 
 It makes its own certificate each time and leaves ca.pem and hosts in the folder, as apps/gut/made-up/site.py does."""
-import http.client, http.server, pathlib, socket, ssl, subprocess, sys
+import http.client, http.server, pathlib, re, socket, ssl, subprocess, sys
 
 SITE, COPY = "record-os.kevinhg.com", "record-os-git-gabby-three-iphone-apps-kevinhg.vercel.app"
 folder = pathlib.Path(sys.argv[1]); folder.mkdir(parents=True, exist_ok=True)
@@ -15,6 +15,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
         there = http.client.HTTPSConnection(COPY, timeout=30)
         there.request("GET", self.path, headers={"Host": COPY, "Accept": self.headers.get("accept", "*/*")})
         said = there.getresponse(); body = said.read()
+        if "text/html" in (said.getheader("content-type") or ""): body = re.sub(rb"<script[^>]*vercel\.live[^>]*>.*?</script>", b"", body, flags=re.S)   # Vercel's own button, on its copies only
         self.send_response(said.status)
         for name in ("content-type", "cache-control", "location"):
             if said.getheader(name): self.send_header(name, said.getheader(name))
