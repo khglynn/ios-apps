@@ -9,7 +9,7 @@ final class Checks: XCTestCase {
     override func tearDown() { XCUIDevice.shared.orientation = .portrait; if testRun?.totalFailureCount ?? 0 > 0 { picture("failed, \(name.filter(\.isLetter))") } }
 
     func test1_ADigitalPianoPlugsInAndPlays() {
-        app.launchEnvironment = ["SEGNO_PIANO": "24"]
+        app.launchEnvironment = ["SEGNO_PIANO": "90"]                    // some go by before a slow Mac's page is listening
         app.launch()
         let bar = opened()
         picture("1 opens")
@@ -17,7 +17,8 @@ final class Checks: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()      // until the live page starts listening without one
         XCTAssert(words("Digital Piano is connected").waitForExistence(timeout: 60), "the page never heard there was a piano")
         picture("2 a piano plugs in")
-        sleep(16)
+        for _ in 0..<20 where bar.label == from { sleep(2) }
+        sleep(2)
         picture("3 the piano has played")
         XCTAssertNotEqual(bar.label, from, "the piano played and the music stood still")
     }
