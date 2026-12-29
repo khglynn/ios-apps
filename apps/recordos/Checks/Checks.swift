@@ -27,6 +27,8 @@ final class Checks: XCTestCase {
         let play = phone.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Play '")).firstMatch
         XCTAssert(play.waitForExistence(timeout: 20), "the widget has no record to play\n\(phone.debugDescription)")
         let record = String(play.label.dropFirst("Play ".count))
+        let cover = phone.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Cover of \(record)")).firstMatch
+        XCTAssert(cover.waitForExistence(timeout: 10), "\(record) has no cover\n\(phone.debugDescription)")
         play.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssert(app.wait(for: .runningForeground, timeout: 20), "Play didn't open Record OS")
         XCTAssert(words("PLAYBACK REQUIRES YOUR SPOTIFY").waitForExistence(timeout: 30), "\(record) wasn't asked for")

@@ -88,7 +88,7 @@ private struct Cover: View {
         }
         .clipShape(.rect(cornerRadius: 4))
         .frame(width: side, height: side)
-        .accessibilityLabel("Cover of \(record.name)")
+        .accessibilityLabel(record.image == nil ? "No cover of \(record.name)" : "Cover of \(record.name)")
     }
 }
 /// "RANK 4 OF 8,254"
