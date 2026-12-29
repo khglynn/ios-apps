@@ -14,6 +14,8 @@ enum App {
     static let door = info["KHGDoor"] as? String
     /// The headline's typeface, one of UIAppFonts. The phone's own without one.
     static let face = info["KHGFace"] as? String
+    /// The site doesn't know there's a clock at the top or a bar at the bottom, so its page gets the room between them.
+    static let inset = info["KHGInset"] as? Bool ?? false
     /// What the screen for no signal says, under its headline.
     static let noSignal = said("KHGNoSignal")
 
@@ -43,7 +45,8 @@ enum App {
     /// What this app sells: the products.json in its App folder (kit/SHOP.md). Nil in an app without one.
     @MainActor static let shop = ShopDoor(till: AppleTill(), home: home)
 
-    static let userAgent = "Mobile/15E148 \(name.filter(\.isLetter))App/\(said("CFBundleShortVersionString"))"
+    /// `Glance/1`: it has widgets, so what the page says for them has somewhere to go (Glances.swift).
+    @MainActor static let userAgent = "Mobile/15E148 \(name.filter(\.isLetter))App/\(said("CFBundleShortVersionString"))" + (AppFeatures.all.contains { $0 is Glances } ? " Glance/1" : "")
 
     /// A page of the site's own.
     static func isHome(_ url: URL) -> Bool { url.scheme == "https" && url.host() == site.host() }

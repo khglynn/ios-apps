@@ -4,6 +4,7 @@ import json
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 
 made, out = map(pathlib.Path, sys.argv[1:])
@@ -15,3 +16,6 @@ for test in json.loads((made / "manifest.json").read_text()):
         # Xcode names some after what it couldn't find, quotes and all, and GitHub refuses the whole download over one of those.
         name = re.sub(r'[^\w .,()+-]', "", name)
         shutil.copy(made / one["exportedFileName"], out / name)
+        # As JPEG: a run's download was past 40 MB, more than an agent on another of Kevin's machines can be handed.
+        if name.endswith(".png") and subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "90", str(out / name), "--out", str(out / name[:-4]) + ".jpg"], stdout=subprocess.DEVNULL).returncode == 0:
+            (out / name).unlink()

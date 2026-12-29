@@ -31,6 +31,27 @@ at("in").textContent = me.ok ? "Signed in" : `Refused ${me.status}`;
 at("before").textContent = localStorage.getItem("been") ? "This phone was here before" : "First time here";
 localStorage.setItem("been", "yes");
 
+// What Gut's page says for the widgets (apps/gut/Widgets/Left.swift). Who's on them is made up as well: a dot with two eyes.
+if (/ Glance\\/1/.test(navigator.userAgent)) {
+  const dot = (ink) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 300, height: 300 }), g = canvas.getContext("2d");
+    const round = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    round(150, 150, 78, ink);
+    for (const x of [130, 185]) { round(x, 135, 16, "#fff"); round(x + 4, 137, 8, "#1b1524"); }
+    return canvas.toDataURL("image/png");
+  };
+  const day = { lead: { n: "350", words: "cal left", at: 0.79 }, macros: [{ n: "33", word: "protein", at: 0.8 }, { n: "41", word: "carbs", at: 0.72 }, { n: "12", word: "fat", at: 0.55 }] }, now = Date.now();
+  const say = (days) => webkit.messageHandlers.kevinhg.postMessage({ glance: { days } });
+  webkit.messageHandlers.kevinhg.postMessage({ pictures: { blau: dot("#9bd32b"), rosie: dot("#ff48b0"), segi: dot("#5b9b1e"), gordo: dot("#b7d85a"), pylo: dot("#27b5b0") } });
+  say([{ ...day, from: 0 }]);
+  const button = (words, days) => { const one = Object.assign(document.createElement("button"), { textContent: words, onclick: () => { say(days); one.textContent = words + ", said"; } }); document.body.append(one); };
+  button("A meal has sat", [{ ...day, from: 0, ask: { title: "Chicken and rice: how did it sit?", good: "sat-good", okay: "sat-okay", rough: "sat-rough" } }]);
+  button("Over", [{ from: 0, lead: { n: "240", words: "cal over", at: 1, end: 0.84 }, macros: [{ n: "0", word: "protein", at: 1 }, { n: "18", word: "carbs", at: 0.9 }, { n: "9", word: "fat over", at: 1, end: 0.86 }] }]);
+  const answered = () => { if (location.hash.startsWith("#sat")) at("out").textContent = `It sat ${location.hash.slice(5)}`; };
+  addEventListener("hashchange", answered);
+  answered();
+}
+
 let ears = null;
 at("talk").onclick = () => {
   if (ears) return ears.stop();

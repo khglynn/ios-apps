@@ -5,6 +5,7 @@ targets:
   Gut:
     templates: [App]
     sources: [App]
+    dependencies: [{ target: GutWidgets }]
     settings:
       base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.gut }
     scheme: { testTargets: [Checks] }
@@ -22,6 +23,26 @@ targets:
         NSSpeechRecognitionUsageDescription: Turns what you say into words.
         NSCameraUsageDescription: So you can take a photo and add it.
         NSPhotoLibraryAddUsageDescription: Saves a picture you press and hold to your photos.
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.kevinhg.gut]
+  GutWidgets:
+    templates: [Widgets]
+    sources: [Widgets, Shared]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.kevinhg.gut.widgets }
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Gut
+        UIAppFonts: [ArchivoGut-Wide.ttf, ArchivoGut-Loud.ttf, ArchivoGut-Plain.ttf]
+    entitlements:
+      path: Generated/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.kevinhg.gut]
+        # What he ate is his. With this iOS keeps the widgets' numbers back while the phone is locked, until it has seen his face.
+        com.apple.developer.default-data-protection: NSFileProtectionComplete
   Checks:
     templates: [Checks]
     sources: [Checks]
