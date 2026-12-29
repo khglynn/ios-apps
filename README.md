@@ -10,7 +10,7 @@ One place for how his iPhone apps are made, apart from the code of the sites the
 | **The Voting App** (`apps/voting`) | vote.kevinhg.com, khglynn/voting-guide | carries the site | `com.kevinhg.voting`, Apple ID 6846545178 |
 | **Gut** (`apps/gut`) | gut.kevinhg.com, khglynn/gut. Private: Kevin's own | the live site, from behind its sign-in | `com.kevinhg.gut`, Apple ID 6851961793. TestFlight for him alone, so no tip and no App Store page |
 | **Eachie** (`apps/eachie`) | eachie.ai, khglynn/eachie `iphone/` | carries one page made for it, at eachie.ai/iphone. The live site's sign-in sends a first visit to another address and back, which an app can't follow | `com.kevinhg.eachie`, Apple ID 6851961354 |
-| **Segno** (`apps/segno`) | segno.kevinhg.com, khglynn/sheet-music `app/` | the live site. It hears a digital piano by cable or Bluetooth, which no browser on an iPhone can | `com.kevinhg.segno`, not registered yet |
+| **Segno** (`apps/segno`) | segno.kevinhg.com, khglynn/sheet-music `app/` | the live site. It hears a digital piano by cable or Bluetooth, which no browser on an iPhone can | `com.kevinhg.segno`, not registered yet, and `check.yml` doesn't list it yet |
 | Festival Navigator | fest.kevinhg.com, khglynn/festival-navigator `native/` | carries the site, on a kit of its own (Capacitor) | `com.kevinhg.festival`, Apple ID 6846544319 |
 
 Festival came first and has a kit of its own, with a build in front of Apple's reviewers. It could move here after that.

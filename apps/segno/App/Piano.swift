@@ -18,7 +18,8 @@ enum AppFeatures {
 ///     {piano: "find"}    somebody wants to connect one, and none is there: Apple's own list of the Bluetooth ones nearby
 ///
 /// The app answers with two events: `pianos`, `{here: [{id, name}]}`, and `piano-keys`, `{id, keys: [[status, key, how hard]]}`, as MIDI
-/// writes them. A piano that has been picked from the list once comes back by itself when it's switched on (iOS 16 and later).
+/// writes them. From iOS 16, one picked from the list comes back by itself when it's switched on, if the piano can pair, says Apple
+/// (developer.apple.com/documentation/coremidi/midi-bluetooth). One that can't is picked again each time.
 @MainActor final class Piano: Feature {
     private var client = MIDIClientRef(), port = MIDIPortRef()
     private var here: [MIDIEndpointRef: String] = [:]
@@ -55,12 +56,14 @@ enum AppFeatures {
         var now: [MIDIEndpointRef: String] = [:]
         for i in 0..<MIDIGetNumberOfSources() {
             let one = MIDIGetSource(i)
-            var off: Int32 = 0, name: Unmanaged<CFString>?
+            var off: Int32 = 0, name: Unmanaged<CFString>?, driver: Unmanaged<CFString>?
             MIDIObjectGetIntegerProperty(one, kMIDIPropertyOffline, &off)
             MIDIObjectGetStringProperty(one, kMIDIPropertyDisplayName, &name)
+            MIDIObjectGetStringProperty(one, kMIDIPropertyDriverOwner, &driver)
             let called = (name?.takeRetainedValue() as String?) ?? "Digital piano"
-            // The last is how a phone lends its own sound to a Mac it's plugged into. Nobody plays that one.
-            if one != 0, off == 0, !called.hasPrefix("IDAM") { now[one] = called }
+            // Nobody plays these two: how a phone lends its own sound to a Mac it's plugged into, and its line to others on the wifi.
+            let network = (driver?.takeRetainedValue() as String?) == "com.apple.AppleMIDIRTPDriver"
+            if one != 0, off == 0, !called.hasPrefix("IDAM"), !network { now[one] = called }
         }
         guard now != here else { return }
         for gone in here.keys where now[gone] == nil { MIDIPortDisconnectSource(port, gone) }
