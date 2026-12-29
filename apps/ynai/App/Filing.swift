@@ -93,6 +93,9 @@ enum AppFeatures { @MainActor static let all: [Feature] = [Filing()] }
         content.title = "Stamped!"
         content.body = "\(one.payee) is in \(category)."
         content.interruptionLevel = .passive
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["YNAI_LOUD"] != nil { content.interruptionLevel = .active }      // for its check to hold
+        #endif
         content.userInfo = one.said
         await add(content, as: "filed", with: [UNNotificationAction(identifier: "back", title: "Whoops, go back", options: .authenticationRequired)], in: nil)
         Page.tell("purchase-filed", [:])                                         // in case it was opened meanwhile
