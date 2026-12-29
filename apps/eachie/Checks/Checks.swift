@@ -54,8 +54,10 @@ final class Checks: XCTestCase {
         island(as: "19 the island, answers coming in")
         lock()
         picture("20 the card")
-        sleep(12)
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard"), answered = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'All eight agree'")).firstMatch
+        for _ in 1...10 where !answered.exists { sleep(3); lock() }
         picture("21 the card, answered")
+        XCTAssert(answered.exists, "the card never said how it came out\n\(phone.debugDescription)")
         XCUIDevice.shared.press(.home)
         sleep(2)
         picture("22 the island, answered")
