@@ -2,26 +2,19 @@ import ActivityKit
 import UIKit
 
 /// A question on its way, off the page: on the lock screen and in the Dynamic Island (Widgets/RoundCard.swift). The page tells it
-/// `{round: {id, question, who, stage, lead, phone, makers}}` at every change, and `{round: null}` when there's nothing to follow.
+/// `{round: {id, question, who, stage, lead, phone, makers}}` at every change, and `{round: null}` when there's nothing to follow. `question` and
+/// `lead`, the answer in a sentence, go no further than here (Shared/Round.swift).
 ///
 /// iOS stops the page the moment Eachie is put away, and gives the app about half a minute more. For that long this asks eachie's
 /// server how the round is getting on. An answer takes about a minute, so often the card's last word is to tap for it.
 @MainActor final class RoundCard: Feature {
     private var round: Round?, asker: Asker?
     private var last = Task {}, following: Task<Void, Never>?
-    /// iOS tells an app that's running the moment a phone with a passcode locks, and never tells a card.
-    private var locked = false
 
     func start() {
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.follow() } }
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.back() } }
-        center.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.locks(true) } }
-        center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.locks(false) } }
-    }
-    private func locks(_ now: Bool) {
-        locked = now
-        if round != nil { show(again: true) }
     }
 
     func hear(_ message: [String: Any]) {
@@ -68,21 +61,19 @@ import UIKit
         return round.after(file, makers: asker.makers)
     }
 
-    /// One change to the card at a time, in the order they came. `again` is the same news, so it doesn't buzz for it twice.
-    private func show(again: Bool = false) {
+    /// One change to the card at a time, in the order they came.
+    private func show() {
         let away = UIApplication.shared.applicationState == .background
         // Done with Eachie open: it's on the screen already.
-        let round = self.round.flatMap { $0.waits || away ? $0 : nil }.map { locked || !UIApplication.shared.isProtectedDataAvailable ? $0.hushed : $0 }
-        last = Task { [last] in await last.value; await Self.put(round, buzz: away && round?.stage == "done" && !again) }
+        let round = self.round.flatMap { $0.waits || away ? $0 : nil }
+        last = Task { [last] in await last.value; await Self.put(round, buzz: away && round?.stage == "done") }
     }
     private static func put(_ round: Round?, buzz: Bool) async {
         let cards = Activity<RoundAttributes>.activities
-        guard var round else { for card in cards { await card.end(nil, dismissalPolicy: .immediate) }; return }
-        round.question = String(round.question.prefix(160))      // iOS turns away a card with more than 4 KB on it
-        round.lead = round.lead.map { String($0.prefix(240)) }
+        guard let round else { for card in cards { await card.end(nil, dismissalPolicy: .immediate) }; return }
         let content = ActivityContent(state: round, staleDate: nil)
         if let card = cards.first(where: { $0.activityState == .active }) {
-            await card.update(content, alertConfiguration: buzz ? AlertConfiguration(title: "\(round.line)", body: "\(round.quiet ?? "")", sound: .default) : nil)
+            await card.update(content, alertConfiguration: buzz ? AlertConfiguration(title: "\(round.line)", body: "\(round.under ?? "")", sound: .default) : nil)
         } else if round.waits, ActivityAuthorizationInfo().areActivitiesEnabled { _ = try? Activity.request(attributes: RoundAttributes(), content: content) }
     }
 }
