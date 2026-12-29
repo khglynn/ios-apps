@@ -83,7 +83,7 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 
 ## A new app
 
-1. Copy `apps/lift` and keep `project.yml`, `App/Assets.xcassets` and `Checks/`. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. Leave out `RestBell`, and give `AppFeatures.all` an empty list. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
+1. Copy `apps/recordos` without `made-up/`, the plainest one. Change the name, the site, the bundle id (`com.kevinhg.<name>`; it can't change later) and the permission wording. For an app with no widget, leave out `Widgets/`, its target, the App Group and `Glances()`; for one that signs in nowhere else, the `KHGSignIn` lines and the associated domains. Its tip is `App/products.json` and one tag on its site: `kit/SHOP.md`.
 2. Add it to the lists in `check.yml` and `keep-fresh.yml`, and copy `lift-testflight.yml`.
 3. Its record in App Store Connect is made by hand, by Kevin or in his Chrome: register the bundle id, then New App. The first build makes its testing group with him in it, and Apple emails him the invite.
 4. Add its row to the table above.
@@ -95,7 +95,7 @@ It takes one Apple key for all the apps, in this repo's secrets: `ASC_KEY_ID`, `
 These came from Apple's and WebKit's own pages and code. The first and third haven't been seen on a phone or in the Simulator yet: say so here once they have.
 
 - **A service worker only runs in an app** on a site listed under `WKAppBoundDomains`, with `limitsNavigationsToAppBoundDomains` on. That also keeps every other site out of the app's own view, so those open in the browser.
-- **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed. No app uses this yet: Lift leaves Connect Hevy out until Hevy has approved it.
+- **Signing in somewhere else** has to come back into the app, where the cookie is that says who began it. The site names the app in `/.well-known/apple-app-site-association`: `applinks` for coming back from the other site's own app, `webcredentials` for Apple's sign-in sheet. That file has to be live before the build that needs it is installed. Record OS is the first to use it, for Spotify, and nobody has signed in on a phone yet. Lift leaves Connect Hevy out until Hevy has approved it.
 - **A lock screen card can't be changed by an app that isn't running.** A clock on it runs by itself, and it's drawn once more at its stale date: that's how Lift's says LIFT when the rest is over. Eachie's follows a question for the half minute iOS gives an app after it's put away, and then says to tap. Anything more needs a server that sends Apple's push messages, and there's none.
 - **A running clock can be set in pictures.** Lift's is in a typeface whose letters are pictures (`sbix`, as an emoji's are), made from the liquid metal on its glasses. In it `0:00` is written LIFT (`calt`, which Apple's clocks do, and not `liga`), because developers report iOS drawing a card late when its stale date is under two minutes away, and most rests are shorter.
 - **`alert()`, `confirm()` and `window.print()` do nothing** in an app's web view, and choosing a photo closes the app unless its `project.yml` says why it wants the camera.
