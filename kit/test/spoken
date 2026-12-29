@@ -6,3 +6,4 @@ out="$(mktemp -d)"
 swiftc -parse-as-library -o "$out/spoken" "$here/../../apps/eachie/App/Spoken.swift" "$here/spoken-rules.swift"
 "$out/spoken"
 "$here/round"          # and what its card on the lock screen says
+"$here/rest"           # and whether Lift's bell rings

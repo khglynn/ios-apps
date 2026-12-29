@@ -1,0 +1,7 @@
+#!/bin/bash
+# Does a rest ring, whatever else Lift's page leaves out (apps/lift/Shared/Rest.swift)? Only a Swift compiler, not Xcode.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+out="$(mktemp -d)"
+"${SWIFTC:-swiftc}" -parse-as-library -o "$out/rest" "$here/../../apps/lift/Shared/Rest.swift" "$here/rest-rules.swift"
+"$out/rest"

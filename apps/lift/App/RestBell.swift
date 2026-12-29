@@ -1,13 +1,7 @@
 import UIKit
 import UserNotifications
 
-enum AppFeatures {
-    #if DEBUG
-    @MainActor static let all: [Feature] = [RestBell(), RestClock(), Glances(), MadeUp()]
-    #else
-    @MainActor static let all: [Feature] = [RestBell(), RestClock(), Glances()]
-    #endif
-}
+enum AppFeatures { @MainActor static let all: [Feature] = [RestBell(), RestClock(), Glances()] }
 
 /// The end of a rest, with the phone locked or another app up: a notification that buzzes and says which set is next. It's handed to
 /// iOS as soon as the rest starts, so nothing of ours has to be running when it ends.
