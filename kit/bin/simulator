@@ -100,7 +100,11 @@ for one in $(grep -hoE 'func test[A-Za-z0-9_]+' "$ROOT/apps/$NAME"/Checks/*.swif
     case "$one" in *NeverOpened*) xcrun simctl uninstall "$UDID" "$ID" || true ;; esac
     PASSED=1
     build test-without-building -only-testing:"Checks/$SUITE/$one" -resultBundlePath "$WORK/$go/$one.xcresult" > "$OUT/$one, $go go.log" 2>&1 || PASSED=""
-    if [ -n "$PASSED" ]; then echo "   passed"; else echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true; fi
+    if [ -n "$PASSED" ]; then echo "   passed"; else
+      echo "   FAILED"; grep "error:" "$OUT/$one, $go go.log" | sort -u | head -10 || true
+      # What the app and iOS said about it: a notification that never showed says why nowhere else.
+      xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate "process == \"$SCHEME\" OR (process == \"SpringBoard\" AND eventMessage CONTAINS \"$ID\")" 2> /dev/null | cut -c1-600 | tail -20000 > "$OUT/$one, $go go, the phone's own log.txt" || true
+    fi
     xcrun xcresulttool export attachments --path "$WORK/$go/$one.xcresult" --output-path "$WORK/$go/$one" > /dev/null 2>&1 || true
     python3 "$ROOT/kit/bin/pictures.py" "$WORK/$go/$one" "$OUT" || true
     [ -z "$PASSED" ] || break

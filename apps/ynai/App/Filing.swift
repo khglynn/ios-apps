@@ -86,8 +86,8 @@ enum AppFeatures { @MainActor static let all: [Feature] = [Filing()] }
     private func note(_ filing: [String: String]) { unheard = unheard.filter { $0["id"] != filing["id"] } + [filing] }
     private func file(_ one: Purchase, in category: String) async {
         note(["id": one.id, "category": category])
-        // With ynai up, the page shows it at once.
-        guard UIApplication.shared.applicationState == .background else { return Page.tell("purchase-filed", [:]) }
+        // With ynai up, the page shows it at once. Anything short of up (on its way out, or under Notification Center) may not be seen.
+        guard UIApplication.shared.applicationState != .active else { return Page.tell("purchase-filed", [:]) }
         // A tap on the lock screen shows nothing of itself, and it can be the wrong one. This comes without a sound or a lit screen.
         let content = UNMutableNotificationContent()
         content.title = "Stamped!"

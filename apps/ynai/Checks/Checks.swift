@@ -26,7 +26,7 @@ final class Checks: XCTestCase {
         app.activate()
         XCTAssert(words("STAMPED! H-E-B is in Groceries").waitForExistence(timeout: 20), "the page didn’t hear")
         picture("5 and ynai knows")
-        XCTAssert(words("8 of 8 selected").exists, "it’s still on the list")
+        XCTAssert(words("8 of 8 selected").waitForExistence(timeout: 8), "it’s still on the list")      // it slides out first
     }
 
     /// "Stamped!" comes without a sound or a banner, so there'd be nothing to hold. YNAI_LOUD gives it one, in a debug build.
@@ -82,19 +82,24 @@ final class Checks: XCTestCase {
         guard phone.buttons[button].waitForExistence(timeout: 8) else { return XCTFail("holding \(some) doesn’t offer \(button)\n\(phone.debugDescription)") }
         sleep(1)
     }
+    private func banner(_ some: String) -> XCUIElement {
+        phone.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'NotificationShortLookView' AND label CONTAINS %@", some)).firstMatch
+    }
     private func notification(_ some: String) -> XCUIElement {
-        let one = phone.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'NotificationShortLookView' AND label CONTAINS %@", some)).firstMatch
+        let one = banner(some)
         XCTAssert(one.waitForExistence(timeout: 30), "\(some) never came\n\(phone.debugDescription)")
         return one
     }
-    /// On the lock screen. It can be there and folded away, as "1 Notification" at the foot of it, and then it's drawn up.
+    /// On the lock screen. It can be there and folded away, as "1 Notification" at the foot of it, or under what came before the last unlock
+    /// (where a silent one that came with the phone open can go), and then it's drawn up.
     private func look(at some: String, as name: String) {
         for _ in 1...2 { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2) }      // off, and on again
-        let one = notification(some)
-        sleep(2)
-        if !one.isHittable {
+        let one = banner(some)
+        if one.waitForExistence(timeout: 8) { sleep(2) }
+        if !one.exists || !one.isHittable {
             phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
             sleep(2)
+            _ = notification(some)
         }
         picture(name)
         XCTAssert(one.isHittable, "\(some) can’t be seen\n\(phone.debugDescription)")

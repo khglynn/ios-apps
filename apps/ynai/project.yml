@@ -1,5 +1,5 @@
 # ynai: https://ynai.app, from khglynn/ynai (web/), which is private. What it does that the site can't is let a purchase be filed from the
-# lock screen, without opening anything (App/Filing.swift), once khglynn/ynai#172 is live: that's the page's half.
+# lock screen, without opening anything (App/Filing.swift). The page's half is khglynn/ynai#172.
 #
 # Samples only. ynai.app has nobody's real purchases, there's no sign-in, and nothing in here knows YNAB.
 name: Ynai
