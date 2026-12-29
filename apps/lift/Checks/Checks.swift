@@ -30,6 +30,8 @@ final class Checks: XCTestCase {
         picture("4 resting")
         island(as: "5 the island")
         lock()
+        XCTAssert(words("Set ").waitForExistence(timeout: 60), "the card never came")      // a phone's first is slow to be drawn
+        sleep(1)
         picture("6 the card")
         let always = phone.buttons["Allow"]                       // asked under the first card
         if always.waitForExistence(timeout: 3) { always.tap(); sleep(1); picture("7 the card, allowed") }
