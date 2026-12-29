@@ -58,6 +58,9 @@ final class Checks: XCTestCase {
         for _ in 1...10 where !answered.exists { sleep(3); lock() }
         picture("21 the card, answered")
         XCTAssert(answered.exists, "the card never said how it came out\n\(phone.debugDescription)")
+        for secret in ["houseplants", "open window"] {
+            XCTAssertFalse(phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", secret)).firstMatch.exists, "a locked phone shows “\(secret)” to anyone")
+        }
         XCUIDevice.shared.press(.home)
         sleep(2)
         picture("22 the island, answered")

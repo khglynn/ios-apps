@@ -38,7 +38,7 @@ Festival came first and has a kit of its own, with a build in front of Apple's r
 | `kit/bin/keeps-up` | Does such an app take a change from its live site? `simulator` runs it |
 | `kit/test/site-store` | Tests `SiteStore.swift` on any Mac, with no Xcode |
 | `kit/test/shop`, `tips`, `products.test.mjs` | Test the tip, the same way |
-| `kit/test/spoken`, `round` | How Eachie puts a spoken question together (`apps/eachie/App/Spoken.swift`), and what its card says of one on its way (`Shared/Round.swift`) |
+| `kit/test/spoken`, `round`, `rest` | How Eachie puts a spoken question together (`apps/eachie/App/Spoken.swift`), what its card says of one on its way (`Shared/Round.swift`), and whether Lift's bell rings (`apps/lift/Shared/Rest.swift`). `spoken` runs all three |
 | `kit/test/types [app ...]` | Checks an app's Swift against Apple's frameworks on any Mac, with no Xcode. It builds nothing |
 | `kit/store/push-listing.mjs <app>` | Sends an app's App Store page, `apps/<app>/store/listing.json` and its pictures, to Apple. Without `--write` it only says what would change, and it can't submit an app: that press is Kevin's |
 | `kit/store/on-his-phone.mjs [app]` | Can Kevin open it in TestFlight? Reads every app's builds, testing groups and testers back from Apple, Festival's too. `testflight` runs it last |
@@ -60,6 +60,7 @@ Each is a small program inside the app that iOS runs without it, so it can't ope
 - `{glance: {…}}` is a few facts, in whatever words that app's widgets read. When something will change by itself (rest today, ready on Wednesday), the page sends a list of what's true and from when, and iOS turns the page of it with nothing running. `{glance: null}` takes them back.
 - `{pictures: {"a-name": "data:image/…"}}` goes first. A page's own engine prints them, so a workout somebody made up last night has its animal on the lock screen, and no artwork has to be in this repo.
 - An app that has widgets says `Glance/1` in its user agent. A page makes pictures only for that.
+- **iOS doesn't tell a card whether the phone is locked,** and hides what's marked `privacySensitive` only for someone who has turned that on in Settings. So what's private is never on the lock screen: Eachie's card says how many have answered there, and what was asked only in the Dynamic Island, which a locked phone doesn't show.
 
 | | Widget | On the lock screen and in the Dynamic Island |
 |---|---|---|
