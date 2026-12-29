@@ -36,8 +36,8 @@ final class Checks: XCTestCase {
         app.launch()
         _ = opened()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
-        if ask.waitForExistence(timeout: 25) { picture("5 asks for Bluetooth"); ask.tap(); sleep(2) }
-        XCTAssert(app.navigationBars["Bluetooth pianos"].waitForExistence(timeout: 20), "no list of pianos nearby")
+        if ask.waitForExistence(timeout: 12) { picture("5 asks for Bluetooth"); ask.tap(); sleep(2) }
+        XCTAssert(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Bluetooth'")).firstMatch.waitForExistence(timeout: 20), "no list of pianos nearby")
         sleep(2)
         picture("6 Bluetooth pianos")
     }

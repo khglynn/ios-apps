@@ -103,6 +103,7 @@ enum AppFeatures {
     private func find() {
         guard finding == nil, let screen = Page.web?.window?.rootViewController else { return }
         let list = CABTMIDICentralViewController()
+        list.loadViewIfNeeded()                                   // it names itself "Bluetooth MIDI Devices" as it loads
         list.title = "Bluetooth pianos"
         list.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak list] _ in list?.dismiss(animated: true) })
         let sheet = UINavigationController(rootViewController: list)
