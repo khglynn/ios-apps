@@ -130,22 +130,22 @@ private struct Card: View {
     }
 }
 
-/// Held open, it's 160 points at the most. The first 37 are the camera's, and iOS keeps a margin of black at the sides and the foot: about
-/// 109 are left, and what's taller is cut off at the bottom. So the animal comes up out of the black.
+/// Held open, iOS makes it as tall as this and the camera's 37 points, 160 at the most, and then blacks out the last 13, whatever is there.
+/// So this is 120, and nothing to read goes in the lowest of it. The animal comes up out of the black and goes back into it.
 private struct Opened: View {
     let clock: Clock
     var body: some View {
         ZStack(alignment: .bottom) {
             Animal(clock: clock)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35), .init(color: .black, location: 0.7), .init(color: .clear, location: 0.91)], startPoint: .top, endPoint: .bottom))
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.14), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             VStack(spacing: 0) {
                 clock.font(.meltClock(66)).multilineTextAlignment(.center).frame(maxWidth: .infinity).frame(height: 54)
                 Words(rest: clock.rest, size: 20)
             }
-            .padding(.bottom, 7)
+            .padding(.bottom, 18)
         }
-        .frame(height: 106)
+        .frame(height: 120)
     }
 }
 

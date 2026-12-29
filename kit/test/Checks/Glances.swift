@@ -32,14 +32,22 @@ extension XCTestCase {
         take(picture)
     }
 
-    /// The card in the Dynamic Island over the Home Screen, as it is and held open.
-    func island(as picture: String) {
+    /// The card in the Dynamic Island over the Home Screen, as it is and held open. `lowest` is some of its lowest line, which has to be whole:
+    /// iOS blacks out the last 13 points of an island held open, whatever is there. Where iOS doesn't say how tall it is, only the picture tells.
+    func island(as picture: String, lowest: String? = nil) {
         XCUIDevice.shared.press(.home)
         sleep(3)
         take(picture)
         phone.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.035)).press(forDuration: 1.6)
         sleep(2)
         take(picture + ", held open")
+        if let lowest {
+            let line = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", lowest)).firstMatch
+            let open = phone.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'jindo-container-view'")).firstMatch
+            let foot = line.exists ? line.frame.maxY : nil, end = open.exists && open.frame.height > 100 ? open.frame.maxY : nil
+            print("the island held open ends at \(end.map { "\($0)" } ?? "?") and its lowest line at \(foot.map { "\($0)" } ?? "?")")
+            if let foot, let end { XCTAssert(foot <= end - 13, "the island cuts off “\(lowest)”") }
+        }
         XCUIDevice.shared.press(.home)
         sleep(1)
     }
