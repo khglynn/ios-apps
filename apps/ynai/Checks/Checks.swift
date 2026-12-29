@@ -13,15 +13,12 @@ final class Checks: XCTestCase {
         picture("1 opens")
         sendOne(allowing: true)
         lock()
-        let purchase = onTheLockScreen("H-E-B")
+        _ = onTheLockScreen("H-E-B")
         picture("3 a purchase on the lock screen")
-        purchase.press(forDuration: 1.5)
-        let file = phone.buttons["File in Groceries"]
-        XCTAssert(file.waitForExistence(timeout: 15), "holding it doesn’t say where it can go\n\(phone.debugDescription)")
-        sleep(1)
+        hold("H-E-B", for: "File in Groceries")
         picture("4 held")
         for one in ["Dining Out", "Pick another", "Later"] { XCTAssert(phone.buttons[one].exists, "\(one) isn’t there") }
-        file.tap()
+        press("File in Groceries")
         _ = onTheLockScreen("Stamped!")
         sleep(1)
         XCTAssertNotEqual(app.state, .runningForeground, "filing it opened the app")
@@ -36,13 +33,12 @@ final class Checks: XCTestCase {
         opened()
         sendOne(allowing: false)
         lock()
-        onTheLockScreen("H-E-B").press(forDuration: 1.5)
+        hold("H-E-B", for: "Dining Out")
         press("Dining Out")
-        onTheLockScreen("Stamped!").press(forDuration: 1.5)
-        sleep(1)
+        hold("Stamped!", for: "Whoops, go back")
         picture("7 it can be taken back")
         press("Whoops, go back")
-        onTheLockScreen("H-E-B").press(forDuration: 1.5)
+        hold("H-E-B", for: "Pick another")
         press("Pick another")
         XCTAssert(app.wait(for: .runningForeground, timeout: 20), "Pick another didn’t open ynai")
         XCTAssert((theNewPage ? app.webViews.textFields.firstMatch : words("H-E-B, pick another")).waitForExistence(timeout: 20), "its categories aren’t open")
@@ -67,10 +63,25 @@ final class Checks: XCTestCase {
     private func sendOne(allowing: Bool) {
         let send = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Ding my lock screen'")).firstMatch
         XCTAssert(send.waitForExistence(timeout: 10), "nothing sends one to the lock screen")
-        send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let allow = phone.alerts.buttons["Allow"]
-        if allowing, allow.waitForExistence(timeout: 10) { picture("2 asks once"); allow.tap() }
-        XCTAssert(words("Here it comes!").waitForExistence(timeout: 10), "it doesn’t say it’s on its way")
+        let allow = phone.alerts.buttons["Allow"], coming = words("Here it comes!")
+        for _ in 1...3 where !coming.exists {                     // a slow Mac can miss a tap
+            send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if allowing, allow.waitForExistence(timeout: 5) { picture("2 asks once"); allow.tap() }
+            if coming.waitForExistence(timeout: 4) { return }
+        }
+        XCTAssert(coming.exists, "it doesn’t say it’s on its way")
+    }
+    /// Holds the notification until it opens. The list on a lock screen moves for a few seconds after one comes in, and a hold on something
+    /// that's moving is nothing to iOS.
+    private func hold(_ some: String, for button: String) {
+        for (n, seconds) in [1.2, 2.0, 3.0].enumerated() {
+            let one = onTheLockScreen(some)
+            sleep(4)
+            one.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).press(forDuration: seconds)
+            if phone.buttons[button].waitForExistence(timeout: 8) { sleep(1); return }
+            picture("not open yet, \(some.filter(\.isLetter)) \(n + 1)")
+        }
+        XCTFail("holding \(some) doesn’t offer \(button)\n\(phone.debugDescription)")
     }
     private func onTheLockScreen(_ some: String) -> XCUIElement {
         let one = phone.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'NotificationShortLookView' AND label CONTAINS %@", some)).firstMatch

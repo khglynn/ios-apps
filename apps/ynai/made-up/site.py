@@ -9,7 +9,7 @@ SITE = "ynai.app"
 WHERE = socket.gethostbyname(SITE)          # now, before this Mac is told that the site is this Mac
 folder = pathlib.Path(sys.argv[1]); folder.mkdir(parents=True, exist_ok=True)
 
-NEW = """<script>(() => {
+NEW = """<style>.top-3 { top: max(.75rem, env(safe-area-inset-top)) }</style><script>(() => {
   const app = window.webkit?.messageHandlers?.kevinhg; if (!app) return
   const add = (tag, words, css) => { const one = document.createElement(tag); one.textContent = words; one.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:99;white-space:nowrap;border-radius:99px;font:700 14px Fredoka,ui-rounded,sans-serif;' + css; document.body.append(one); return one }
   const ask = () => { if (!document.hidden) app.postMessage({ filings: true }) }
@@ -33,7 +33,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
         there = There(SITE)
         there.request("GET", self.path, headers={"Host": SITE, "Accept": self.headers.get("accept", "*/*")})
         said = there.getresponse(); body = said.read()
-        if "text/html" in (said.getheader("content-type") or ""): body = body.replace(b"</body>", NEW.encode() + b"</body>")
+        if "text/html" in (said.getheader("content-type") or ""): body = body.replace(b"</body>", NEW.encode() + b"</body>").replace(b'initial-scale=1"', b'initial-scale=1, viewport-fit=cover"', 1)
         self.send_response(said.status)
         for name in ("content-type", "location"):
             if said.getheader(name): self.send_header(name, said.getheader(name))
