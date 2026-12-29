@@ -13,9 +13,9 @@ final class Checks: XCTestCase {
         picture("1 opens")
         let done = button("Set done")
         if !done.exists {                                         // on a second go it may open in the workout it began
-            let lift = button("Lift ")
-            XCTAssert(lift.waitForExistence(timeout: 90), "Lift's front page never came")
-            tap(lift)
+            let go = button("Let’s do it")
+            XCTAssert(go.waitForExistence(timeout: 90), "Lift's front page never came")
+            tap(go)
             sleep(8)
         }
         XCTAssert(done.waitForExistence(timeout: 60), "the workout didn't open")

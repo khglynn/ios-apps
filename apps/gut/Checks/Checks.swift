@@ -99,8 +99,7 @@ final class Checks: XCTestCase {
         openSignedIn()
         tap(button("A meal has sat"))
         XCTAssert(button("A meal has sat, said").waitForExistence(timeout: 10))
-        XCUIDevice.shared.press(.home)
-        sleep(4)
+        for _ in 1...2 { XCUIDevice.shared.press(.home); sleep(3) }      // the first goes to the page Gut's icon is on, the second to the widgets'
         picture("14 how did it sit")
         let good = phone.descendants(matching: .any).matching(NSPredicate(format: "label == 'Good'")).firstMatch
         XCTAssert(good.waitForExistence(timeout: 10), "nothing to answer with")

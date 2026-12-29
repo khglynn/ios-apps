@@ -10,10 +10,11 @@ final class HomeScreen: XCTestCase {
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCUIApplication().launch()                              // so it's on the phone
         XCUIDevice.shared.press(.home)
-        let icon = phone.icons[name].firstMatch
-        XCTAssert(icon.waitForExistence(timeout: 20), "\(name) isn't on the Home Screen")
-        for _ in 1...4 where !icon.isHittable { phone.swipeLeft(); sleep(1) }
-        XCTAssert(icon.isHittable, "\(name) is on no page of the Home Screen")
+        let named = phone.icons.matching(identifier: name)      // its widgets go by the same name, and they're bigger
+        XCTAssert(named.firstMatch.waitForExistence(timeout: 20), "\(name) isn't on the Home Screen")
+        func seen() -> Bool { named.allElementsBoundByIndex.contains { $0.frame.width < 120 && $0.isHittable } }
+        for _ in 1...4 where !seen() { phone.swipeLeft(); sleep(1) }
+        XCTAssert(seen(), "\(name) is on no page of the Home Screen")
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = "icon on the Home Screen"; picture.lifetime = .keepAlways
         add(picture)
