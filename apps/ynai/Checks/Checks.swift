@@ -26,7 +26,7 @@ final class Checks: XCTestCase {
         app.activate()
         XCTAssert(words("STAMPED! H-E-B is in Groceries").waitForExistence(timeout: 20), "the page didn’t hear")
         picture("5 and ynai knows")
-        XCTAssert(words("8 of 8 selected").waitForExistence(timeout: 8), "it’s still on the list")      // it slides out first
+        XCTAssert(words("Approve 8").waitForExistence(timeout: 8), "it’s still on the list")            // nine, till it slides out
     }
 
     /// "Stamped!" comes without a sound or a banner, so there'd be nothing to hold. YNAI_LOUD gives it one, in a debug build.
